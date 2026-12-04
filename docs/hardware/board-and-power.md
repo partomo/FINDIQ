@@ -19,6 +19,16 @@
 
 ## Check power before installing modules
 
+```mermaid
+flowchart LR
+    rail["Verified 3.3 V rail"] -->|VDD / VCC| microphone["MAX9814"]
+    rail -->|VCC| sensor["TTP223"]
+    displaySupply["Verified display supply"] -->|VCC| display["TFT module"]
+    backlight["Backlight supply or driver"] -->|LED| display
+    amplifierSupply["Verified amplifier supply"] -->|VIN| amplifier["MAX98357A"]
+    ground["ESP32-S3 GND"] ---|Ground return| moduleGrounds["Peripheral GND pins"]
+```
+
 1. Power the bare board from its documented USB power port. Confirm that the board boots and that its 3.3 V rail measures correctly against ground.
 2. Disconnect power before adding or rewiring each module. Connect every module's signal ground to the ESP32-S3 ground. Use 3.3 V logic at the ESP32-S3 pins. Check each breakout's supply and logic requirements separately, especially the TFT backlight and its `VCC` input.
 3. Verify that the supply can support Wi-Fi, display backlight, and speaker playback together. If the amplifier uses a separate regulated supply, connect its ground to the ESP32-S3 ground and feed the amplifier from that supply. Use the UNO board's documentation before combining board USB power with any external feed to its power headers.

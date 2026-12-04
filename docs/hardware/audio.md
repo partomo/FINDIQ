@@ -4,6 +4,13 @@
 
 ## MAX9814 analog microphone
 
+```mermaid
+flowchart LR
+    rail["Verified 3.3 V rail"] -->|VDD / VCC| microphone["MAX9814 breakout"]
+    ground["Common GND"] ---|GND| microphone
+    microphone -->|OUT| adc["ESP32-S3 ADC1 input"]
+```
+
 | Breakout pin | Connect to |
 | --- | --- |
 | `VDD` / `VCC` | The 3.3 V rail after confirming the breakout's supply range |
@@ -17,6 +24,15 @@ For the capture check, inspect ADC samples in quiet and while speaking. Center t
 ## MAX98357A amplifier and speaker
 
 Confirm the `MAX98357A` marking for standard I²S. Record the speaker model, impedance, and power rating from its label and verify that the speaker suits the chosen amplifier supply and expected output. Saba's reference circuit uses a 4 Ω, 3 W speaker. The MAX98357A datasheet lists 3.2 W into 4 Ω at 5 V and 10% THD+N. Keep playback within the actual speaker's rating. [Analog Devices MAX98357A datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/MAX98357A-MAX98357B.pdf#page=5) · [Saba speaker circuit](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/HARDWARE.md#43-audio-amplifier-interface-max98357a-i2s1-tx)
+
+```mermaid
+flowchart LR
+    board["ESP32-S3 I2S output"] -->|BCLK, LRCLK, DIN| amplifier["MAX98357A breakout"]
+    supply["Verified amplifier supply"] -->|VIN| amplifier
+    ground["Common GND"] ---|GND| amplifier
+    amplifier ---|SPK+| speaker["Speaker"]
+    amplifier ---|SPK−| speaker
+```
 
 | Breakout pin | Connect to |
 | --- | --- |

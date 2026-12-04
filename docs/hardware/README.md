@@ -14,6 +14,18 @@ Bring up the first physical Fındıq on the bench before mounting it in an enclo
 
 Have a USB data cable, a multimeter, and jumper wires on the bench. Use a regulated peripheral supply if the amplifier and backlight exceed the board's available current. Bluetooth speaker playback was considered for the software prototype. [Saba hardware reference](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/HARDWARE.md)
 
+## Connection overview
+
+```mermaid
+flowchart LR
+    microphone["MAX9814 microphone"] -->|Analog audio| board["ESP32-S3 UNO"]
+    sensor["TTP223 sensor"] -->|Digital touch signal| board
+    board -->|SPI display signals| display["ILI9341 display"]
+    board <-->|SPI touch signals| touch["Touchscreen controller"]
+    board -->|I2S audio| amplifier["MAX98357A amplifier"]
+    amplifier ---|Two speaker leads| speaker["Speaker"]
+```
+
 ## Assembly order
 
 1. [Identify the board, plan the GPIO assignments, and verify power](board-and-power.md).
