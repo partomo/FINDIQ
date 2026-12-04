@@ -1,0 +1,59 @@
+# Fındıq Architecture
+
+## Product Boundary
+
+Fındıq is a local-first voice assistant with a laptop prototype and a planned ESP32-S3 robot. The laptop runs speech recognition, language-model inference, and speech synthesis. The board captures and plays audio, displays expressions, and reports touch input. Saba AI is a behavioral and feature reference. Its hardware choices and implementation are not assumed to be Fındıq's implementation.
+
+## Current Runtime
+
+The current prototype is a Python command-line application. It runs a Pipecat pipeline over local microphone and speaker devices. Speech services and the Ollama language model run locally. A Gemini provider is available as an explicit online option. The current pipeline and its adapters live under `backend/modules/voice_agent/`.
+
+The current code does not yet expose a FastAPI application or connect to the ESP32 board. The FastAPI host and board protocol belong to the physical-device integration stage. Keep the current runnable prototype usable while introducing those boundaries.
+
+## Architectural Shape
+
+Use a **modular monolith** for the host application. The repository currently has a `voice_agent` capability. Add modules such as `conversations` and `robot_device` when their behavior and ownership are concrete. A module owns its application rules and data. Other modules use its public application interface rather than reaching into its internals.
+
+Apply **DDD** to the language of spoken turns, wake behavior, conversation lifecycle, and device interaction. Put invariants in domain behavior where they exist. Keep the project glossary in `CONTEXT.md` current as terms are decided.
+
+Apply **Clean Architecture** at boundaries where it protects behavior. Domain and application code stay independent from FastAPI, Pipecat, model providers, audio libraries, persistence, and hardware. Infrastructure implements ports declared by the inner layers. The application entry point wires concrete implementations.
+
+Use **SOLID** and **separation of concerns** to keep responsibilities explicit. A turn coordinator decides what should happen. STT, LLM, TTS, storage, local audio, and device adapters implement how external work happens. Avoid interfaces and layers that do not protect an actual change boundary.
+
+Use **CQRS selectively**. Keep reads and writes together for straightforward data. Separate read models only when interaction needs, performance, or independently evolving projections justify the added model.
+
+Use **event-driven coordination** for speech frames, device events, and meaningful conversation transitions. Start with in-process events and deterministic ordering for a conversation. Add a broker or durable event log only when delivery across process restarts or independent scaling requires it.
+
+Represent conversation and device lifecycles as explicit state transitions when the next valid action depends on the current state. Test these transitions independently of framework, model, and hardware integrations.
+
+## Dependency Direction
+
+```text
+Presentation and entry points
+        ↓
+Application use cases and ports
+        ↓
+Domain rules and state
+
+Infrastructure adapters implement inner-layer ports
+```
+
+FastAPI routes and CLI commands translate external input and invoke application use cases. Pipecat and model SDKs remain infrastructure details. Hardware communication is an adapter behind a device-facing application port. Domain behavior must not import external frameworks or infrastructure libraries.
+
+## Data and Persistence
+
+The current prototype has no persistent conversation store. Keep session context scoped to the running interaction. Before adding persistent history, decide retention, deletion, and what audio or transcript data is stored. Introduce a database only with a concrete persistence requirement.
+
+Each module owns writes to its data. Cross-module behavior goes through an application interface or an event. Do not introduce separate databases per module while the application is a single-process modular monolith.
+
+## Implementation Sequence
+
+1. Keep the local Pipecat pipeline reliable and make its provider and audio boundaries explicit.
+2. Introduce application-level conversation state and tests for wake, follow-up, interruption, and return to idle as those behaviors are implemented.
+3. Add a FastAPI host boundary for the ESP32 connection and keep the wire protocol in a transport adapter.
+4. Add board audio, display, touch, and telemetry adapters behind the robot-device module.
+5. Add persistence, durable events, or separate processes only after an operational need is demonstrated.
+
+## Documentation Maintenance
+
+`AGENTS.md` contains workflow rules. This file records the current architecture and its boundaries. `CONTEXT.md` is the project glossary. `docs/adr/` records significant decisions with durable trade-offs. Update the source of truth when implementation or an accepted decision changes. Keep `README.md` focused on product overview and the current way to run the project.
