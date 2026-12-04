@@ -170,6 +170,8 @@ ChatGPT Plus and standard OpenAI API usage are billed separately. If a cloud opt
 
 ## Roadmap
 
+The [implementation task plan](docs/TASKS.md) lists dependencies, acceptance criteria, and GitHub issues for the milestones below.
+
 1. Prepare the speech models and record results for STT, LLM, and TTS on a fixed set of Persian samples.
 2. Run the Pipecat pipeline with device audio, confirm an offline conversation, and measure time to first audio.
 3. Add a FastAPI connection and test RDP with sample frames or the reference firmware.

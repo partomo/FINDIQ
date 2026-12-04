@@ -1,0 +1,219 @@
+# Implementation task plan
+
+The laptop CLI already handles bilingual speech, local Ollama, optional Gemini and follow-up turns. The existing wake-phrase tests and synthetic audio checks provide a starting point. Real-speech measurements, the FastAPI device endpoint, firmware and bench validation are outstanding.
+
+## Execution order
+
+Start T01 (measurement) and T03 (host boundaries) independently. T06 can run in parallel when the physical parts are available. T02 closes the laptop milestone. T05 is the protocol checkpoint before host-to-board audio integration. T15 closes the first physical release. T16–T18 are later evaluations. Each task lists its direct prerequisites and observable completion criteria. GitHub Issues tracks execution status.
+
+## Project rules and sources
+
+Follow the [project rules](../AGENTS.md), [backend rules](../backend/AGENTS.md) and [test rules](../tests/AGENTS.md). Use the [glossary](../CONTEXT.md), [architecture](ARCHITECTURE.md) and [host architecture decision](adr/0001-modular-monolith.md) for boundaries and terminology. Record significant hard-to-reverse choices in an ADR. Keep hardware checks separate from deterministic tests. Commit summary measurements and verified wiring updates. Keep credentials, recordings, local models and machine-specific state out of Git.
+
+## Laptop milestone
+
+### T01 — Measure the laptop voice pipeline on real speech
+
+[GitHub issue #1](https://github.com/partomo/FINDIQ/issues/1)
+
+Establish a repeatable baseline for the existing bilingual CLI and local models.
+
+**Prerequisites** None. [Specification](../README.md#local-testing-and-measurements)
+
+- [ ] Exercise Persian names, numbers, pauses, silence, background noise, both wake pronunciations, false wakes and mixed English words. Record sample counts and transcription, wake and response outcomes.
+- [ ] Measure cold and warm STT, first model text, first synthesized audio and end-of-speech to playback. Publish median and p95 with run conditions and an evidence-based target. Keep raw recordings outside Git.
+
+### T02 — Select the default Persian voice and verify offline conversation
+
+[GitHub issue #2](https://github.com/partomo/FINDIQ/issues/2)
+
+Use the baseline to compare voice candidates and close the laptop milestone.
+
+**Prerequisites** T01. [Specification](../README.md#first-milestone)
+
+- [ ] Compare pronunciation of names, numbers and mixed-language speech, naturalness and time to playback. Record the chosen voice and rationale.
+- [ ] With prepared models and networking offline, demonstrate a multi-turn Persian conversation, an English follow-up, silence timeout and a fresh host run with empty context.
+
+## Host and transport
+
+### T03 — Separate turn coordination from Pipecat and provider adapters
+
+[GitHub issue #3](https://github.com/partomo/FINDIQ/issues/3)
+
+Reuse the existing worker, wake matcher and bilingual services. Move turn decisions behind an application interface shared by the laptop and robot.
+
+**Prerequisites** None. [Specification](../docs/ARCHITECTURE.md#dependency-direction)
+
+- [ ] Wire local audio, STT, LLM and TTS at the entry point. Exercise the existing CLI with Ollama and the explicitly selected Gemini adapter using deterministic doubles.
+- [ ] Preserve the device switches, playback input gate, per-turn language selection and RAM-only context. Application rules run independently of audio hardware, Pipecat and SDKs.
+
+### T04 — Specify and test conversation state transitions
+
+[GitHub issue #4](https://github.com/partomo/FINDIQ/issues/4)
+
+Implement host-owned turn coordination with deterministic tests for time and event ordering.
+
+**Prerequisites** T03. [Specification](../README.md#voice-interaction)
+
+- [ ] Cover wake alone, wake plus request, idle tap, processing/playback cancellation, follow-up expiry and a tap resetting the listening window to 30 seconds. Verify follow-up context and host restart.
+- [ ] Test late events after cancellation, silence and failures. For a connected robot with an enabled microphone, a recoverable error reopens listening. Test the laptop service-error path separately.
+
+### T05 — Add the FastAPI robot transport and RDP compatibility checks
+
+[GitHub issue #5](https://github.com/partomo/FINDIQ/issues/5)
+
+Expose the local /ws/robot endpoint as a device adapter in the modular host.
+
+**Prerequisites** T02, T04. [Specification](../README.md#connection-and-testing)
+
+- [ ] Use reference-compatible JSON commands/events and 16 kHz mono signed 16-bit little-endian PCM. Validate frames and resample synthesized output at the transport boundary.
+- [ ] Use a simulated peer or the pinned reference firmware to exercise input, playback, audio.eos and audio.abort. Document how to repeat the checks. Review licensing before reusing reference material.
+
+## Bench bring-up
+
+### T06 — Verify the UNO board, power rails and pin assignments on the bench
+
+[GitHub issue #6](https://github.com/partomo/FINDIQ/issues/6)
+
+Establish the electrical baseline before connecting peripherals individually.
+
+**Prerequisites** None. [Specification](../docs/hardware/board-and-power.md)
+
+- [ ] Record board revision, detected flash/PSRAM, outer header orientation and measured 3.3 V rail. Check intended pins against the board, including flash, strap and USB reservations.
+- [ ] Verify TFT J1, VCC and LED requirements and the speaker label and amplifier supply. Record measurements, unresolved items and corrections in the hardware guide.
+
+### T07 — Bring up the V1.1 TFT, touchscreen and TTP223
+
+[GitHub issue #7](https://github.com/partomo/FINDIQ/issues/7)
+
+Exercise the display and both touch interfaces on the documented UNO wiring.
+
+**Prerequisites** T06. [Specification](../docs/hardware/display-and-touch.md)
+
+- [ ] Verify color bars, orientation, full 240 × 320 border, separate chip selects and touch at the corners and center. Confirm the touch controller and calibration.
+- [ ] Check direct-mode TTP223 polarity, tap, hold and release. Keep SD pads open and check bus release before enabling optional TFT readback on shared MISO.
+
+### T08 — Bring up microphone capture and I2S speaker playback
+
+[GitHub issue #8](https://github.com/partomo/FINDIQ/issues/8)
+
+Build and test the MAX9814 input and MAX98357A output paths using the verified pin map.
+
+**Prerequisites** T06. [Specification](../docs/hardware/audio.md)
+
+- [ ] Measure microphone DC bias and peaks, check clipping, remove the offset and produce intelligible 16 kHz mono signed 16-bit little-endian PCM, including with Wi-Fi active.
+- [ ] Start the matched speaker at low volume. Verify channel selection, volume adjustment, both output leads and rail stability while playing a test tone.
+
+## Physical robot integration
+
+### T09 — Connect the ESP32 audio stream to the host
+
+[GitHub issue #9](https://github.com/partomo/FINDIQ/issues/9)
+
+Connect the board to the RDP host over the LAN using a configured address and stream a complete turn.
+
+**Prerequisites** T05, T08. [Specification](../README.md#connection-and-testing)
+
+- [ ] With the microphone enabled, send idle audio to the host for wake detection, then stream a request and play the returned response.
+- [ ] Demonstrate half-duplex operation on hardware. Check that response audio does not re-enter conversation input and normal playback drains the queue.
+
+### T10 — Implement first-boot Wi-Fi setup and reconfiguration
+
+[GitHub issue #10](https://github.com/partomo/FINDIQ/issues/10)
+
+Provide the phone-based setup flow and entry points for changing the Wi-Fi network or host address.
+
+**Prerequisites** T07. [Specification](../README.md#network-setup)
+
+- [ ] With no saved settings, start a temporary password-protected network and display English instructions and its password. Accept Wi-Fi credentials and a manually entered host address in the browser.
+- [ ] Save after Wi-Fi association even when the host is offline. On failure retain previous settings and allow correction. Reopen setup from the screen menu or a TTP223 hold and verify settings after reboot.
+
+### T11 — Render the robot face, listening cue and display messages
+
+[GitHub issue #11](https://github.com/partomo/FINDIQ/issues/11)
+
+Build the display and cue outputs around the documented conversation states.
+
+**Prerequisites** T07. [Specification](../README.md#connection-and-testing)
+
+- [ ] Show two-dimensional gaze, blinking and distinct idle, listening, processing, speaking and microphone-off feedback. Check English fixed messages and right-to-left Persian content on the actual TFT.
+- [ ] Exercise the reference 128 × 64 bitmap and native layout. Demonstrate the spoken Beepo! cue with the listening expression and a distinct ready beep for error recovery.
+
+### T12 — Integrate both start controls, cancellation and reconnection
+
+[GitHub issue #12](https://github.com/partomo/FINDIQ/issues/12)
+
+Route a TTP223 tap and an on-screen start through the same handler. Exercise both ends of an interrupted turn.
+
+**Prerequisites** T04, T07, T09, T11. [Specification](../README.md#interaction-recovery)
+
+- [ ] Verify wake alone or idle tap gives Beepo!, wake plus request is processed directly, and a listening tap resets the 30-second window. While processing or playing, either tap cancels and clears queued audio.
+- [ ] On disconnect cancel the unfinished turn, stop playback, clear the queue and retry automatically. A disconnected tap shows English status. Reconnect in idle and test connected-error feedback and retry.
+
+### T13 — Implement persistent microphone mute on the robot
+
+[GitHub issue #13](https://github.com/partomo/FINDIQ/issues/13)
+
+Give the touchscreen local control of microphone capture and transmission.
+
+**Prerequisites** T07, T09, T11. [Specification](../README.md#voice-interaction)
+
+- [ ] Measure that muting stops capture and outgoing audio, including during idle wake detection. A response already in progress finishes and follow-up listening respects mute.
+- [ ] After a power cycle the microphone remains off. A start tap shows Microphone off and a distinct expression. Verify that the microphone control restores capture.
+
+### T14 — Expose device diagnostics and Python host controls
+
+[GitHub issue #14](https://github.com/partomo/FINDIQ/issues/14)
+
+Give the host a way to inspect and exercise the device during integration.
+
+**Prerequisites** T05, T09. [Specification](../README.md#planned-features)
+
+- [ ] Report Wi-Fi signal strength, free memory, buffer state and audio level. Verify the readings change under a known stimulus.
+- [ ] Provide repeatable Python controls for status, volume and device restart. Verify restart and reconnection using a real device and document the commands.
+
+### T15 — Validate and mount the complete first physical robot
+
+[GitHub issue #15](https://github.com/partomo/FINDIQ/issues/15)
+
+Run the full assembly under load, then repeat the critical checks in the enclosure.
+
+**Prerequisites** T02, T10, T12, T13, T14. [Specification](../docs/hardware/README.md#assembly-order)
+
+- [ ] Confirm stable power, Wi-Fi, touch calibration, microphone quality and playback with the screen active. Record offline multi-turn results, wake behavior, latency, mute, cancellation and reconnect with the actual board.
+- [ ] Mount the tested assembly, check USB access, touch through the enclosure, speaker and microphone openings and cable strain. Repeat the checks with the enclosure closed and record results and open defects.
+
+## After the first physical release
+
+### T16 — Evaluate direct touchscreen setup and extra touch shortcuts
+
+[GitHub issue #16](https://github.com/partomo/FINDIQ/issues/16)
+
+Decide whether optional device controls are practical after using the phone setup on the assembled robot.
+
+**Prerequisites** T15. [Specification](../README.md#network-setup)
+
+- [ ] Try entering a network name, password and host address at the native resolution and compare usability with phone setup.
+- [ ] Document a decision on touchscreen entry and any need for additional TTP223 controls, including available GPIOs. Record separate follow-up work for accepted additions.
+
+### T17 — Choose the next host for operation without the laptop
+
+[GitHub issue #17](https://github.com/partomo/FINDIQ/issues/17)
+
+Compare home-server, Android and remote hosting using physical release measurements.
+
+**Prerequisites** T15. [Specification](../README.md#longer-term-runtime-options)
+
+- [ ] Compare offline availability, latency, model placement and hardware needs. For remote options evaluate device identity, WSS, reconnection, API key handling and cost.
+- [ ] Record a decision or explicit deferral. Scope Android gaze/expression, text, walkie-talkie and microphone monitoring controls if Android is selected.
+
+### T18 — Decide retention and authorization for future features
+
+[GitHub issue #18](https://github.com/partomo/FINDIQ/issues/18)
+
+Resolve the product decisions that precede persistent history, home control or external commands.
+
+**Prerequisites** T15. [Specification](../docs/ARCHITECTURE.md#data-and-persistence)
+
+- [ ] For conversation history, decide whether to retain audio or transcripts, their lifetime, deletion behavior and module ownership.
+- [ ] For home control and external commands, document allowed uses and authorization or explicitly defer each capability. Keep first-release conversation context in host process memory.
