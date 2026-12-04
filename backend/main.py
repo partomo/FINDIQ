@@ -27,6 +27,9 @@ def parse_arguments() -> argparse.Namespace:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--prepare", action="store_true", help="Download local STT and TTS assets.")
     mode.add_argument("--list-devices", action="store_true", help="List local audio devices.")
+    mode.add_argument("--robot", action="store_true", help="Serve the robot WebSocket endpoint.")
+    parser.add_argument("--robot-bind", default="127.0.0.1", help="Robot host listen address.")
+    parser.add_argument("--robot-port", type=int, default=8765, help="Robot host listen port.")
     parser.add_argument("--input-device", type=int, help="Input device index from --list-devices.")
     parser.add_argument("--output-device", type=int, help="Output device index from --list-devices.")
     parser.add_argument("--stt-model", default="small", choices=("tiny", "base", "small", "medium"))
@@ -84,7 +87,7 @@ def load_gemini_api_key() -> str:
     return key
 
 
-async def run_voice(args: argparse.Namespace) -> None:
+def voice_worker_factory(args: argparse.Namespace):
     ollama_url = f"http://127.0.0.1:{args.ollama_port}"
     gemini_api_key = None
     if args.llm_provider == "gemini":
@@ -94,14 +97,30 @@ async def run_voice(args: argparse.Namespace) -> None:
         llm_model = args.llm_model or DEFAULT_OLLAMA_MODEL
         check_ollama(ollama_url, llm_model)
 
-    from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
-    from pipecat.workers.runner import WorkerRunner
-
-    from backend.modules.voice_agent.application.turns import TurnCoordinator
     from backend.modules.voice_agent.infrastructure.local_voice import (
         assemble_voice_worker, build_llm_service, build_stt, build_tts,
     )
 
+    def build_worker(transport, coordinator):
+        return assemble_voice_worker(
+            transport,
+            build_stt(args.stt_model, args.stt_device),
+            build_llm_service(llm_model, ollama_url=ollama_url, gemini_api_key=gemini_api_key),
+            build_tts(args.voice, lambda: coordinator.language),
+            coordinator,
+            measure=args.measure,
+        )
+
+    return build_worker
+
+
+async def run_voice(args: argparse.Namespace) -> None:
+    from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
+    from pipecat.workers.runner import WorkerRunner
+
+    from backend.modules.voice_agent.application.turns import TurnCoordinator
+
+    build_worker = voice_worker_factory(args)
     transport = LocalAudioTransport(
         LocalAudioTransportParams(
             audio_in_enabled=True,
@@ -111,14 +130,7 @@ async def run_voice(args: argparse.Namespace) -> None:
         )
     )
     coordinator = TurnCoordinator(always_listen=args.always_listen)
-    worker = assemble_voice_worker(
-        transport,
-        build_stt(args.stt_model, args.stt_device),
-        build_llm_service(llm_model, ollama_url=ollama_url, gemini_api_key=gemini_api_key),
-        build_tts(args.voice, lambda: coordinator.language),
-        coordinator,
-        measure=args.measure,
-    )
+    worker = build_worker(transport, coordinator)
 
     @worker.event_handler("on_pipeline_started")
     async def on_pipeline_started(_worker, _frame):
@@ -148,6 +160,13 @@ def main() -> int:
 
             prepare_speech_models(args.stt_model, args.voice)
             print("Local speech models are ready.")
+        elif args.robot:
+            import uvicorn
+
+            from backend.robot_host import create_robot_app
+
+            app = create_robot_app(voice_worker_factory(args))
+            uvicorn.run(app, host=args.robot_bind, port=args.robot_port, ws_max_size=65536)
         else:
             asyncio.run(run_voice(args))
         return 0

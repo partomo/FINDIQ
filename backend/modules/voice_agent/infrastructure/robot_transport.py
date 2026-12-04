@@ -1,0 +1,149 @@
+"""Translate the RDP 1.0 audio protocol at the robot WebSocket boundary."""
+
+import json
+
+from fastapi import WebSocket
+from pipecat.frames.frames import (
+    CancelFrame, Frame, InputAudioRawFrame, InputTransportMessageFrame, InterruptionFrame,
+    LLMFullResponseEndFrame, LLMFullResponseStartFrame, OutputAudioRawFrame,
+    OutputTransportMessageFrame, TTSSpeakFrame, TTSStoppedFrame,
+)
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from pipecat.serializers.base_serializer import FrameSerializer
+from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
+
+from backend.modules.voice_agent.application.turns import Acknowledge, CancelTurn, TurnCoordinator
+
+
+WIRE_RATE = 16_000
+MAX_MIC_BYTES = 2048
+
+
+def parse_envelope(text: str) -> dict:
+    envelope = json.loads(text)
+    if not isinstance(envelope, dict) or envelope.get("v") != "1.0":
+        raise ValueError("Expected an RDP 1.0 envelope")
+    if envelope.get("kind") == "event":
+        if isinstance(envelope.get("topic"), str) and envelope["topic"] and isinstance(envelope.get("data"), dict):
+            return envelope
+    elif envelope.get("kind") == "res" and isinstance(envelope.get("id"), str) and envelope["id"]:
+        if envelope.get("status") == "ok" and isinstance(envelope.get("result"), dict) and envelope.get("error") is None:
+            return envelope
+        error = envelope.get("error")
+        if (envelope.get("status") == "error" and envelope.get("result") is None and isinstance(error, dict)
+                and type(error.get("code")) is int and isinstance(error.get("message"), str)):
+            return envelope
+    raise ValueError("Invalid robot event or response")
+
+
+class RobotSerializer(FrameSerializer):
+    def __init__(self, socket: WebSocket):
+        super().__init__()
+        self.socket = socket
+        self._sequence = 0
+        self._pending: dict[str, str] = {}
+
+    def request(self, method: str, **params: object) -> str:
+        self._sequence += 1
+        request_id = str(self._sequence)
+        self._pending[request_id] = method
+        return json.dumps({"v": "1.0", "kind": "req", "id": request_id, "method": method, "params": params})
+
+    async def deserialize(self, data: str | bytes) -> Frame | None:
+        try:
+            if isinstance(data, bytes):
+                if not data or len(data) % 2 or len(data) > MAX_MIC_BYTES:
+                    raise ValueError("Invalid PCM16 microphone packet")
+                return InputAudioRawFrame(data, WIRE_RATE, 1)
+            envelope = parse_envelope(data)
+            if envelope["kind"] == "res":
+                method = self._pending.pop(envelope["id"], None)
+                if method is None:
+                    raise ValueError("Unknown request ID")
+                if envelope["status"] == "error":
+                    await self.socket.close(code=1011, reason=f"Robot rejected {method}")
+                    raise RuntimeError(f"Robot rejected {method}")
+                return None
+            return InputTransportMessageFrame(envelope)
+        except (ValueError, RecursionError):
+            await self.socket.close(code=1002, reason="Invalid RDP frame")
+            raise
+
+    async def serialize(self, frame: Frame) -> str | bytes | None:
+        if isinstance(frame, OutputAudioRawFrame):
+            if frame.sample_rate != WIRE_RATE or frame.num_channels != 1:
+                raise ValueError("Expected resampled mono audio")
+            return frame.audio
+        if len(self._pending) >= 32:
+            await self.socket.close(code=1002, reason="Missing RDP responses")
+            return None
+        if isinstance(frame, (InterruptionFrame, CancelFrame)):
+            return self.request("audio.abort")
+        if isinstance(frame, OutputTransportMessageFrame) and frame.message == "audio.eos":
+            return self.request("audio.eos")
+        return None
+
+
+class RobotControls(FrameProcessor):
+    def __init__(self, coordinator: TurnCoordinator):
+        super().__init__()
+        self.coordinator = coordinator
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        await super().process_frame(frame, direction)
+        if isinstance(frame, InputTransportMessageFrame):
+            message = frame.message
+            data = message["data"]
+            if (direction == FrameDirection.DOWNSTREAM and message["topic"] == "sensor.trigger"
+                    and data.get("sensor") == "touch" and data.get("type") == "tap"):
+                decision = self.coordinator.tap()
+                if isinstance(decision, CancelTurn):
+                    await self.broadcast_interruption()
+                elif isinstance(decision, Acknowledge):
+                    await self.push_frame(TTSSpeakFrame(decision.text, append_to_context=False))
+            return
+        await self.push_frame(frame, direction)
+
+
+class RobotPlayback(FrameProcessor):
+    """Queue EOS behind the last audio of a model response or standalone cue."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._response = False
+        self._has_audio = False
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        await super().process_frame(frame, direction)
+        if direction == FrameDirection.DOWNSTREAM:
+            if isinstance(frame, InterruptionFrame):
+                self._response = self._has_audio = False
+            elif isinstance(frame, LLMFullResponseStartFrame):
+                self._response = True
+            elif isinstance(frame, OutputAudioRawFrame):
+                self._has_audio = True
+            elif isinstance(frame, LLMFullResponseEndFrame):
+                self._response = False
+        await self.push_frame(frame, direction)
+        if (direction == FrameDirection.DOWNSTREAM and self._has_audio
+                and isinstance(frame, (LLMFullResponseEndFrame, TTSStoppedFrame))):
+            self._has_audio = False
+            await self.push_frame(OutputTransportMessageFrame("audio.eos"))
+
+
+class RobotTransport(FastAPIWebsocketTransport):
+    def __init__(self, socket: WebSocket, serializer: RobotSerializer, coordinator: TurnCoordinator):
+        super().__init__(socket, FastAPIWebsocketParams(
+            serializer=serializer, audio_in_enabled=True, audio_out_enabled=True,
+            audio_in_sample_rate=WIRE_RATE, audio_out_sample_rate=WIRE_RATE, audio_out_channels=1,
+            audio_out_10ms_chunks=2,
+        ))
+        self._robot_input = Pipeline([super().input(), RobotControls(coordinator)])
+        self._robot_output = Pipeline([RobotPlayback(), super().output()])
+
+    def input(self) -> Pipeline:
+        return self._robot_input
+
+    def output(self) -> Pipeline:
+        return self._robot_output
