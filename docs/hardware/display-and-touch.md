@@ -60,6 +60,8 @@ Set the display rotation before calibrating. Record raw touch coordinates at the
 
 The diagnostic firmware logs raw coordinates and TTP223 press, tap, hold, and release events over serial. Its initial high-level touch assumptions are provisional until checked against the installed breakout.
 
+The firmware also provides idle, listening, processing, speaking, microphone-off, and error face states with blinking and gaze offsets. Use serial keys `i`, `l`, `p`, `s`, `m`, and `e` to preview them, and `b` to trigger a blink. These preview controls support host-independent layout checks. Connect the states to RDP events as part of robot integration.
+
 When checking host compatibility, test the reference 128 × 64 monochrome bitmap on the TFT. Design the eyes and Persian text layout for the TFT resolution. Full-resolution color images require a separate protocol decision. [Saba display protocol](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/PROTOCOL.md#3-display-subsystem--full-screen-text-mode)
 
 ## TTP223 touch sensor

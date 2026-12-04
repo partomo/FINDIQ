@@ -4,6 +4,7 @@
 #include <XPT2046_Touchscreen.h>
 
 #include "audio_diagnostic.h"
+#include "robot_display.h"
 
 namespace {
 constexpr int kTouchCs = 8;
@@ -24,6 +25,21 @@ uint32_t touchChangedAt = 0;
 uint32_t ttpChangedAt = 0;
 uint32_t ttpPressedAt = 0;
 bool ttpHeld = false;
+RobotDisplay robotDisplay;
+
+void handleSerialCommand(char command) {
+    switch (command) {
+        case 'i': robotDisplay.setState(FaceState::Idle); break;
+        case 'l': robotDisplay.setState(FaceState::Listening); break;
+        case 'p': robotDisplay.setState(FaceState::Processing); break;
+        case 's': robotDisplay.setState(FaceState::Speaking); break;
+        case 'm': robotDisplay.setState(FaceState::MicrophoneOff); break;
+        case 'e': robotDisplay.setState(FaceState::Error); break;
+        case 'b': robotDisplay.blink(); break;
+        case 't': playAudioTestTone(); break;
+        case 'd': drawDiagnostic(); break;
+    }
+}
 
 void drawDiagnostic() {
     display.fillScreen(TFT_BLACK);
@@ -86,6 +102,7 @@ void setup() {
     display.init();
     touchscreen.begin(SPI);
     drawDiagnostic();
+    robotDisplay.begin(display);
     if (!startAudioDiagnostic()) {
         Serial.println("Audio diagnostic initialization failed");
     }
@@ -96,7 +113,8 @@ void loop() {
     const uint32_t now = millis();
     pollTouch(now);
     pollTtp223(now);
-    if (Serial.available() && Serial.read() == 't') playAudioTestTone();
+    if (Serial.available()) handleSerialCommand(Serial.read());
+    robotDisplay.update(now);
     static uint32_t lastAudioReport = 0;
     if (now - lastAudioReport >= 250) {
         pollAudioDiagnostic();
