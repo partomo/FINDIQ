@@ -37,6 +37,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--ollama-port", default=11434, type=int, help="Port on 127.0.0.1.")
     parser.add_argument("--always-listen", action="store_true", help="Skip the wake phrase for testing.")
     parser.add_argument("--verbose", action="store_true", help="Show local pipeline debug logs.")
+    parser.add_argument("--measure", action="store_true", help="Print timing events for serial speech trials.")
     return parser.parse_args()
 
 
@@ -114,6 +115,7 @@ async def run_voice(args: argparse.Namespace) -> None:
         voice=args.voice,
         ollama_url=ollama_url,
         always_listen=args.always_listen,
+        measure=args.measure,
         gemini_api_key=gemini_api_key,
     )
 

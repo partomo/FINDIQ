@@ -106,6 +106,12 @@ A Windows audio check opened the microphone and speaker. Whisper, Gemma, and Pip
 - Use a fixed Persian test set with short and long questions, pauses, names, numbers, Persian with English words, background noise, and silence. Evaluate transcription, answer accuracy, and voice naturalness separately.
 - Check one Persian conversation, consecutive turns in the same session, return to idle after silence or a service error, and the same scenario offline once the models are ready. Set a latency target after listening to the results.
 
+For a real-speech baseline, start the usual CLI with `--measure --verbose`. Use one stimulus at a time and wait for playback to finish. For idle wake trials wait at least 30 seconds after the last playback. Repeat a fixed set of human-spoken prompts covering each wake pronunciation, a name, a number, a mid-sentence pause, and a Persian question containing an English word. Include similar-sounding non-wake phrases, background noise alone, and timed silence. Record the expected words, observed transcript, expected and actual wake, response correctness, and missed or split utterances on a local worksheet. Count every attempted stimulus, including silence with no timing events. Keep recordings and verbose transcripts private.
+
+Each timing line identifies a VAD segment and its first transcript, model text, synthesized audio, or playback event. Use `after_vad_ms` for recognition latency and `after_speech_ms` for cumulative latency to the other events. Speech end is estimated from the VAD silence interval. Playback is the output transport's speaking signal. A wake-only acknowledgement has no model-text event. Correlate segments with your worksheet and exclude overlapping or split trials from timing statistics while counting them in the outcome totals.
+
+For cold trials start a fresh CLI and unload the Ollama model with `ollama stop <model>` before each run. For warm trials leave both running after a full response. Record the trial count, model versions, device selection, microphone distance, noise conditions, and cold/warm definition. For each phase and event publish the number observed, median, and nearest-rank p95 (sorted sample at rank `ceil(0.95 * n)`). Report missing events separately. Set the playback target from these measurements and listener feedback.
+
 ## Proposed project structure
 
 ```text

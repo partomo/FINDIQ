@@ -38,6 +38,7 @@ from pipecat.utils.text.transforms import strip_markdown
 from piper.download_voices import download_voice
 
 from backend.modules.voice_agent.application.wake_phrase import command_after_wake_phrase
+from backend.modules.voice_agent.infrastructure.turn_timing import TurnTimingObserver
 from backend.modules.voice_agent.infrastructure.bilingual_stt import BilingualSTT
 from backend.modules.voice_agent.infrastructure.bilingual_tts import BilingualTTS, LATIN_LETTER, PERSIAN_LETTER
 
@@ -261,6 +262,7 @@ def build_voice_worker(
     voice: str,
     ollama_url: str,
     always_listen: bool = False,
+    measure: bool = False,
     gemini_api_key: str | None = None,
 ) -> PipelineWorker:
     whisper_path = MODEL_DIR / "whisper" / stt_model
@@ -322,6 +324,7 @@ def build_voice_worker(
     )
     return PipelineWorker(
         pipeline,
+        observers=[TurnTimingObserver()] if measure else None,
         enable_rtvi=False,
         idle_timeout_secs=None,
         params=PipelineParams(
