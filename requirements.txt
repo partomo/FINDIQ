@@ -1,0 +1,2 @@
+pipecat-ai[local,piper,silero,whisper]==1.17.0
+sherpa-onnx==1.13.8
