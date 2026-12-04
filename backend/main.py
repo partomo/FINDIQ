@@ -122,7 +122,7 @@ async def run_voice(args: argparse.Namespace) -> None:
         if args.always_listen:
             print("Fındıq is ready. Speak Persian or English. Ctrl+C to stop.", flush=True)
         else:
-            print("Fındıq is ready. Say فندق or Fandog. Ctrl+C to stop.", flush=True)
+            print("Fındıq is ready. Say Fandoq in Persian or Fandog in English. Ctrl+C to stop.", flush=True)
 
     runner = WorkerRunner()
     await runner.add_workers(worker)

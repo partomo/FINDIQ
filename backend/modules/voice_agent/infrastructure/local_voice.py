@@ -47,6 +47,8 @@ GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 SAMPLE_RATE_IN = 16_000
 SAMPLE_RATE_OUT = 24_000
 FOLLOW_UP_SECONDS = 30
+# "Yes, I'm listening." in Persian.
+PERSIAN_ACKNOWLEDGEMENT = "\u0628\u0644\u0647\u060c \u06af\u0648\u0634 \u0645\u06cc\u200c\u062f\u0645."
 WHISPER_FILES = ("config.json", "model.bin", "tokenizer.json", "vocabulary.txt")
 PIPER_SUFFIXES = (".onnx", ".onnx.json")
 SHENAVA_FILES = ("model.onnx", "tokens.txt")
@@ -212,7 +214,7 @@ class ConversationGate(FrameProcessor):
 
         self._listen_until = time.monotonic() + FOLLOW_UP_SECONDS
         if not command:
-            acknowledgement = "بله، گوش می‌دم." if self.language == Language.FA else "Yes, I'm listening."
+            acknowledgement = PERSIAN_ACKNOWLEDGEMENT if self.language == Language.FA else "Yes, I'm listening."
             await self.push_frame(TTSSpeakFrame(acknowledgement, append_to_context=False))
             return
 

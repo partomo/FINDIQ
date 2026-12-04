@@ -5,16 +5,21 @@ import re
 
 # Recognizers may split the name, change a vowel or final consonant, or add diacritics.
 _PERSIAN_MARKS = r"[\u064b-\u0652]*"
-_PERSIAN_NAME = rf"ف{_PERSIAN_MARKS}[اآ]?ن{_PERSIAN_MARKS}[\s-]*د{_PERSIAN_MARKS}[\s-]*(?:و?[قغکكگ]|ور){_PERSIAN_MARKS}"
+_PERSIAN_NAME = (
+    rf"\u0641{_PERSIAN_MARKS}[\u0627\u0622]?\u0646{_PERSIAN_MARKS}[\s-]*"
+    rf"\u062f{_PERSIAN_MARKS}[\s-]*(?:\u0648?[\u0642\u063a\u06a9\u0643\u06af]|\u0648\u0631){_PERSIAN_MARKS}"
+)
+_PERSIAN_GREETINGS = r"\u0633\u0644\u0627\u0645|\u062f\u0631\u0648\u062f"  # Salam and dorood.
 _ENGLISH_NAME = (
     r"(?:f[aeiouı]?n[\s-]*d(?:oo|ou|aw|ow|[aeiouı])?(?:gh|ck|[qkgc])"
     r"|fando|san[\s-]*dog|kan[\s-]*do[gk])"
 )
 
 _WAKE_PREFIX = re.compile(
-    r'''^[\s"'«»]*(?:(?:hey|hi|hello|okay|ok|سلام|درود)[\s،,;:!?؟\-—]+)?'''
+    r'''^[\s"'«»]*'''
+    rf"(?:(?:hey|hi|hello|okay|ok|{_PERSIAN_GREETINGS})[\s\u060c,;:!?\u061f\-—]+)?"
     rf"(?:{_PERSIAN_NAME}|{_ENGLISH_NAME})"
-    r'''(?![\w\u200c\u200d])[\s،,:؛;؟?!.…\-—"'«»]*''',
+    r'''(?![\w\u200c\u200d])[\s\u060c,:\u061b;\u061f?!.…\-—"'«»]*''',
     re.IGNORECASE,
 )
 

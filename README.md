@@ -1,53 +1,51 @@
 # Fındıq
 
-Fındıq یک دستیار صوتی رومیزی است. نمونهٔ محلی روی لپ‌تاپ اجرا می‌شود و برای هر نوبت مکالمه مسیر فارسی یا انگلیسی را انتخاب می‌کند. تشخیص گفتار و پخش پاسخ روی لپ‌تاپ انجام می‌شود. برای تولید متن پاسخ می‌توان از Ollama یا Gemini API استفاده کرد. Saba AI مرجع قابلیت‌ها و رفتار Fındıq است.
+Fındıq is a desktop voice assistant. The laptop prototype chooses between Persian and English on each turn. It transcribes speech and plays responses locally, with Ollama or the Gemini API generating the response text. Saba AI is the reference for the physical robot's features and behavior.
 
-**وضعیت سند** — طرح ربات و راهنمای اجرای نمونهٔ محلی مبتنی بر Pipecat.
+## Saba AI reference
 
-## مرجع Saba AI
+- The reference revision is commit `23ad89e712f3c533008fea263471289db25e5c61` on `main`. [Saba AI source at the reference revision][saba-source]
+- The reference firmware is in `firmware/esp32/esp32.ino`. The Python server handles connections in `server/core/server.py`, audio streaming in `server/core/streamer.py`, and model settings in `server/config.py`. [Firmware][saba-firmware] · [Python server][saba-server] · [Protocol][saba-protocol] · [Hardware][saba-hardware]
+- The Saba Python host uses Sherpa-ONNX for its wake word, Silero for voice activity detection, Shenava for transcription, Ollama with `gemma4:e2b` by default, Persian Pocket-TTS, and SQLite. An Android host can also run the board on the local network and use external APIs for some processing. [Saba architecture and settings][saba-source]
+- The reference revision is licensed under `CC BY-NC-SA 4.0`. Saba AI is used as a behavioral reference. Check the applicable license before incorporating any of its code, audio, or assets. [Saba AI license][saba-license]
 
-- نقطهٔ شروع بررسی شاخهٔ `main` مرجع در کامیت `23ad89e712f3c533008fea263471289db25e5c61` است. [مخزن Saba AI در همین نسخه](https://github.com/mthri/saba-ai/tree/23ad89e712f3c533008fea263471289db25e5c61)
-- برای بررسی Firmware به `firmware/esp32/esp32.ino`، برای اتصال و جریان صوت به `server/core/server.py` و `server/core/streamer.py` و برای پیکربندی مدل‌ها به `server/config.py` رجوع می‌کنیم. قرارداد ارتباط در `PROTOCOL.md` و مدار مرجع در `HARDWARE.md` ثبت شده است. [Firmware](https://github.com/mthri/saba-ai/tree/23ad89e712f3c533008fea263471289db25e5c61/firmware/esp32) · [سرور پایتون](https://github.com/mthri/saba-ai/tree/23ad89e712f3c533008fea263471289db25e5c61/server)
-- میزبان پایتون صبا از Sherpa‑ONNX برای کلمهٔ «صبا»، Silero برای تشخیص گفتار، Shenava برای رونویسی، Ollama با پیش‌فرض `gemma4:e2b`، Pocket‑TTS فارسی و SQLite استفاده می‌کند. صبا یک میزبان اندرویدی هم دارد که در شبکهٔ محلی نقش میزبان برد را می‌گیرد و برای بعضی پردازش‌ها از API بیرونی استفاده می‌کند. [معماری و تنظیمات صبا](https://github.com/mthri/saba-ai/tree/23ad89e712f3c533008fea263471289db25e5c61#readme)
-- مجوز فعلی مخزن مرجع `CC BY-NC-SA 4.0` است. در این مرحله مرجع را برای مطالعه کلون کردیم. پیش از انتقال کد، صوت یا دارایی‌های آن به Fındıq، مجوز همان بخش و شیوهٔ توزیع پروژه را بررسی می‌کنیم. [مجوز مخزن](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/LICENSE)
+## Planned features
 
-## قابلیت‌های Fındıq بر اساس صبا
+The laptop prototype comes first. The electronics and drivers will use the parts selected for Fındıq. [Saba features][saba-features] · [Command and event protocol][saba-protocol]
 
-رفتار قابل مشاهدهٔ صبا مبنای پروژه است. نمونهٔ محلی روی لپ‌تاپ نقطهٔ شروع پیاده‌سازی است. جزئیات الکترونیک و درایورها بر اساس قطعات Fındıq طراحی می‌شوند. [ویژگی‌های صبا](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/README.md#-key-features) · [قرارداد فرمان‌ها و رویدادها](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/PROTOCOL.md)
-
-| بخش | قابلیت‌هایی که Fındıq باید داشته باشد |
+| Area | Planned behavior |
 | --- | --- |
-| دستیار صوتی | بیدارباش صوتی، تشخیص شروع و پایان جمله، مکالمهٔ چندنوبتی، پردازش محلی، و امکان استفاده از ارائه‌دهندهٔ API در نمایهٔ جدا. |
-| تاچ | در حالت آماده، لمس مکالمه را شروع می‌کند. در حال پردازش یا پخش، لمس پاسخ را قطع می‌کند و ربات به حالت آماده برمی‌گردد. در حال گوش‌دادن، لمس زمان گوش‌دادن را تمدید می‌کند. [رفتار تاچ در میزبان صبا](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/server/ai/assistant.py#L411) |
-| چهره و نمایشگر | حرکت دوبعدی چشم‌ها، پلک‌زدن، حالت‌های عادی، شاد، متعجب، خواب‌آلود، متفکر، در حال صحبت و آواز، و نمایش اعلان یا متن فارسی راست‌به‌چپ. وضوح و شیوهٔ رسم با نمایشگر Fındıq تطبیق داده می‌شود. |
-| صوت دستگاه | دریافت صدای میکروفون و پخش پاسخ، تنظیم بلندی صدا، پخش بوق، کنترل میکروفون و توقف فوری پخش. در حالت نیمه‌دوطرفه صدای خروجی نباید ورودی مکالمه شود. |
-| اتصال و عیب‌یابی | راه‌اندازی Wi‑Fi و نشانی میزبان از صفحهٔ تنظیمات دستگاه، گزارش قدرت سیگنال، حافظهٔ آزاد، وضعیت بافر و سطح صوت، و راه‌اندازی مجدد دستگاه از میزبان. |
-| ابزارهای میزبان | تاریخچهٔ جلسه و مکالمه، فرمان‌های کنترلی و آزمون از میزبان پایتون، و قابلیت‌های میزبان اندرویدی برای کنترل نگاه و حالت چهره، ارسال متن، واکی‌تاکی و شنیدن صدای میکروفون ربات از پنل. |
+| Voice assistant | Wake word, speech start and end detection, multi-turn conversation, local processing, and an optional API provider. |
+| Touch | Touch starts a conversation while idle, interrupts processing or playback and returns the robot to idle, or extends the listening window while listening. [Saba touch handling][saba-touch] |
+| Face and display | Two-dimensional eye movement, blinking, expressions for common states, and right-to-left Persian text and notifications. Drawing and resolution will match the Fındıq display. |
+| Device audio | Microphone input, speaker output, volume, beeps, microphone control, and immediate playback cancellation. In half-duplex mode, speaker output must stay out of the conversation input. |
+| Connectivity and diagnostics | Configure Wi-Fi and the host address on the device. Report signal strength, free memory, buffer state, and audio level. Support restarting the device from the host. |
+| Host tools | Keep session and conversation history, and provide Python controls and test tools. The planned Android host can control gaze and expressions, send text, and provide walkie-talkie and microphone monitoring controls. |
 
-## نسخهٔ اول روی لپ‌تاپ
+## Laptop prototype
 
 ```text
-میکروفون → Silero VAD → تشخیص زبان با Whisper Tiny → شنوا یا Whisper
-         → زمینهٔ جلسه و مدل زبانی → گویا، Piper یا Tiny-Ava → اسپیکر
+Microphone → Silero VAD → Whisper Tiny language detection → Shenava or Whisper
+           → Session context and language model → Gooya, Piper, or Tiny-Ava → Speaker
 ```
 
-کاربر می‌تواند در همان مکالمه بین فارسی و انگلیسی جابه‌جا شود یا زبان دیگری برای پاسخ بخواهد. مدل زبانی مشترک، پاسخ کوتاه می‌دهد و موتور صدا از روی متن هر قطعهٔ پاسخ انتخاب می‌شود. [Pipecat](https://github.com/pipecat-ai/pipecat)
+You can switch between Persian and English during a conversation or request a reply in another language. The shared language model produces short replies, and the speech engine is selected for each segment of the response. [Pipecat](https://github.com/pipecat-ai/pipecat)
 
-| بخش | گزینهٔ شروع | آنچه باید سنجیده شود |
+| Component | Initial choice | What to measure |
 | --- | --- | --- |
-| تشخیص نوبت | Silero VAD برای شروع و پایان جمله | برخورد با مکث، سکوت و صدای محیط. |
-| گفتار به متن | Whisper Tiny برای تشخیص زبان، شنوا ریزه برای فارسی و Faster Whisper Small برای انگلیسی و تشخیص نامطمئن | دقت بیدارباش، رونویسی و تأخیر. [شنوا ریزه](https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.0-sherpa-onnx) · [Faster Whisper](https://github.com/SYSTRAN/faster-whisper) |
-| مدل زبانی | Ollama با پیش‌فرض `gemma3:4b` | کیفیت پاسخ در هر دو زبان و تأخیر. [Gemma 3](https://ollama.com/library/gemma3:4b) |
-| متن به صدا | گویا ریزه‌پیزه v2 exp برای فارسی، Piper Amy برای انگلیسی و Tiny-Ava v2 برای قطعه‌های ترکیبی | طبیعی‌بودن صدا و تلفظ واژه‌های انگلیسی در متن فارسی. [گویا](https://huggingface.co/Reza2kn/Gooya-RizehPizeh-v2-exp) · [صدای Amy](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/amy/medium) · [Powered by tiny-ava (Mehdi Allahyari / OncillaAI)](https://huggingface.co/mehdi-hf/tiny-ava) |
-| حافظهٔ مکالمه | زمینهٔ همان جلسه در نمونهٔ لپ‌تاپ | ثبت تاریخچهٔ جلسات در SQLite بخشی از قابلیت مرجع است. جزئیات حذف و مدت نگه‌داری داده هنگام پیاده‌سازی مشخص می‌شوند. |
+| Turn detection | Silero VAD detects speech start and end. | Behavior during pauses, silence, and background noise. |
+| Speech-to-text | Whisper Tiny detects the language. Shenava Rizeh transcribes Persian. Faster Whisper Small handles English and uncertain detections. [Shenava Rizeh](https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.0-sherpa-onnx) · [Faster Whisper](https://github.com/SYSTRAN/faster-whisper) | Wake-word accuracy, transcription quality, and latency. |
+| Language model | Ollama defaults to `gemma3:4b`. [Gemma 3](https://ollama.com/library/gemma3:4b) | Response quality and latency in both languages. |
+| Text-to-speech | Gooya RizehPizeh v2 exp for Persian, Piper Amy for English, and Tiny-Ava v2 for mixed-language segments. [Gooya](https://huggingface.co/Reza2kn/Gooya-RizehPizeh-v2-exp) · [Piper Amy](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/amy/medium) · [Tiny-Ava by Mehdi Allahyari / OncillaAI](https://huggingface.co/mehdi-hf/tiny-ava) | Naturalness and pronunciation of English words in Persian text. |
+| Conversation memory | Session context on the laptop. SQLite history is part of the reference design. | Define retention and deletion when persistent history is implemented. |
 
-تشخیص زبان صوت برای هر نوبت انجام می‌شود و در صورت اطمینان پایین، Whisper چندزبانه رونویسی می‌کند. در گفتار ترکیبی، کیفیت حفظ واژه‌های زبان دوم به تشخیص زبان و دقت رونویسی همان نوبت بستگی دارد. Tiny-Ava متن ترکیبی را با واج‌ساز محلی eSpeak می‌خواند.
+Language detection runs on each turn. Multilingual Whisper transcribes speech when detection confidence is low. Recognition of words from a second language depends on language detection and transcription accuracy on that turn. Tiny-Ava uses the local eSpeak phonemizer for mixed text.
 
-### اجرای نمونهٔ محلی
+### Run locally
 
-ورودی برنامه [`backend/main.py`](backend/main.py) است. برای نصب اولیه و دریافت مدل‌ها اینترنت لازم است. برنامه مدل‌های گفتار را از دیسک می‌خواند و در حالت پیش‌فرض به Ollama روی `127.0.0.1` وصل می‌شود. [Ollama برای ویندوز](https://docs.ollama.com/windows)
+The entry point is [backend/main.py](backend/main.py). Initial setup requires internet access to install dependencies and download models. The prototype loads speech models from disk and connects to Ollama on `127.0.0.1` by default. [Ollama for Windows](https://docs.ollama.com/windows)
 
-در PowerShell، از پوشهٔ Fındıq، وابستگی‌های پایتون و مدل‌های گفتار را آماده کن.
+From the repository root in PowerShell, install the Python dependencies and prepare the speech models.
 
 ```powershell
 python -m venv .venv
@@ -57,7 +55,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .\.local\models\gooya-release
 ```
 
-Ollama را اجرا کن و مدل زبانی را یک بار بگیر. اگر از نسخهٔ قابل‌حمل محلی استفاده می‌کنی، در ترمینال اول آن را با تنظیمات زیر باز نگه دار.
+If you use a portable Ollama binary at `.local\ollama\ollama.exe`, start it in a separate terminal with these settings.
 
 ```powershell
 $env:OLLAMA_HOST = '127.0.0.1:11434'
@@ -66,45 +64,45 @@ $env:OLLAMA_NO_CLOUD = '1'
 .\.local\ollama\ollama.exe serve
 ```
 
-در ترمینال دوم، از همان پوشه، مدل را بگیر و نمونه را اجرا کن. اگر Ollama را به‌صورت معمول نصب کرده‌ای و در حال اجراست، برای دانلود مدل به‌جای مسیر قابل‌حمل از `ollama pull gemma3:4b` استفاده کن.
+From the repository root in a second terminal, pull the model once and run the prototype. Use `ollama pull gemma3:4b` if you have a standard Ollama installation already running.
 
 ```powershell
 .\.local\ollama\ollama.exe pull gemma3:4b
 .\.venv\Scripts\python.exe -X utf8 -m backend.main
 ```
 
-با گفتن «فندق، یک لطیفه بگو» یا «Fandog, tell me a joke» مکالمه را شروع کن. می‌توانی فقط نام را بگویی و بعد از شنیدن تأیید ادامه بدهی. پس از پاسخ، برای سؤال بعدی سی ثانیه فرصت داری. برای توقف `Ctrl+C` را بزن.
+Say **Fandoq** in Persian or **Fandog, tell me a joke** in English. You can also say just the wake word and wait for the acknowledgement before asking a question. After a response, you have 30 seconds to ask a follow-up. Press `Ctrl+C` to stop.
 
-بیدارباش املاهای نزدیک در رونویسی را هم می‌پذیرد، از جمله «فندوق»، «فندوغ»، «فندوک»، «فاندوگ»، `Fan Dog`، `Fandoog`، `Fandough` و `Fan Doc`.
+Wake-word matching accepts common transcription variants. Persian examples transliterated into Latin script include Fandooq, Fandogh, Fandok, and Faandoog. English examples include `Fan Dog`, `Fandoog`, `Fandough`, and `Fan Doc`.
 
-اگر چند میکروفون یا خروجی صدا روی دستگاه داری، با `--list-devices` شماره‌ها را ببین و با `--input-device` و `--output-device` دستگاه را تعیین کن. برای آزمون مدل‌ها بدون عبارت بیدارباش، `--always-listen` را اضافه کن. `--verbose` مسیرهای انتخاب‌شدهٔ رونویسی و تولید صدا را در گزارش نشان می‌دهد. هنگام پخش پاسخ، میکروفون از پردازش مکالمه کنار گذاشته می‌شود. برای تغییر صدای انگلیسی، `--voice` را در هر دو مرحلهٔ `--prepare` و اجرای برنامه بده.
+Use `--list-devices` to find device indexes, then pass `--input-device` and `--output-device` to select the microphone and speaker. Add `--always-listen` to try the models without a wake word. Use `--verbose` to log the selected transcription and synthesis paths. Conversation input is paused during playback. To change the English voice, pass `--voice` both when running `--prepare` and when starting the prototype.
 
-پیش‌فرض `--stt-device auto` است: اگر CUDA و کتابخانه‌های runtime آن در دسترس باشند، Whisper با `int8` روی GPU اجرا می‌شود و در غیر این صورت به CPU با `int8` برمی‌گردد. با `--stt-device cpu` یا `--stt-device cuda` می‌توان دستگاه را دستی انتخاب کرد. GPU میان Whisper و Ollama مشترک است.
+The default `--stt-device auto` uses Whisper with `int8` on the GPU when CUDA and the required runtime libraries are available, and falls back to CPU with `int8` otherwise. Use `--stt-device cpu` or `--stt-device cuda` to select the device explicitly. Whisper and Ollama share the GPU.
 
-### اجرا با Gemini API
+### Run with Gemini
 
-پس از نصب وابستگی‌ها و آماده‌سازی مدل‌های گفتار، کلید را در متغیر محیطی `GEMINI_API_KEY` یا فایل محلی `.local/gemini-api-key` بگذار. این فایل در Git نادیده گرفته می‌شود و متغیر محیطی اولویت دارد.
+After installing dependencies and preparing the speech models, set `GEMINI_API_KEY` or put the key in `.local/gemini-api-key`. Git ignores that file. The environment variable takes precedence.
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 -m backend.main --llm-provider gemini
 ```
 
-مدل پیش‌فرض این حالت `gemini-3.1-flash-lite` است و با `--llm-model` می‌توان آن را عوض کرد. Gemini به اینترنت نیاز دارد و متن گفتار و زمینهٔ مکالمه را برای تولید پاسخ دریافت می‌کند. میکروفون، رونویسی و پخش پاسخ همچنان روی لپ‌تاپ اجرا می‌شوند. [راهنمای Gemini API](https://aistudio.google.com/docs/api-key)
+The default model is `gemini-3.1-flash-lite`. Use `--llm-model` to override it. Gemini requires internet access and receives the transcript and conversation context to generate replies. Microphone capture, transcription, and playback run on the laptop. [Gemini API keys](https://aistudio.google.com/docs/api-key)
 
-### اجرای محلی و سنجش
+### Local testing and measurements
 
-مشخصات بررسی‌شده در دستگاه فعلی مسئول توسعه شامل Windows 11 Pro، پردازندهٔ Intel i7‑8850H با ۶ هسته و ۱۲ رشته، ۳۱٫۸ GiB RAM و Quadro P2000 با ۴ GiB VRAM است. Ollama قابل‌حمل در پوشهٔ محلی پروژه آماده شد و Quadro P2000 را از طریق CUDA 12 شناسایی کرد.
+The prototype was tested on Windows 11 Pro with a six-core, twelve-thread Intel i7-8850H, 31.8 GiB of RAM, and a Quadro P2000 with 4 GiB of VRAM. Portable Ollama detected the GPU using CUDA 12.
 
-وزن فایل رایج `gemma4:e2b` در رجیستری بیش از VRAM موجود است و برای جا دادن همهٔ آن روی GPU فرض نمی‌گیریم. حجم فایل با حافظهٔ واقعی اجرا فرق دارد. مقایسه را با طول زمینه و تنظیمات ثبت‌شده انجام می‌دهیم و با `ollama ps` محل اجرای مدل را می‌بینیم. کیفیت و سرعت مناسب برای استفادهٔ روزمره هنوز اندازه‌گیری نشده است. [تگ Gemma در Ollama](https://ollama.com/library/gemma4:e2b) · [راهنمای Ollama](https://docs.ollama.com/faq)
+The registry artifact for `gemma4:e2b` is larger than the available VRAM. Measure runtime memory for the chosen context length and settings, then use `ollama ps` to check model placement. Quality and speed for daily use still need measurement. [Gemma model tag](https://ollama.com/library/gemma4:e2b) · [Ollama FAQ](https://docs.ollama.com/faq)
 
-**نتیجهٔ آزمون نمونه** — ورودی میکروفون و خروجی صدای ویندوز باز شدند. در آزمون دو نوبت با فایل گفتار آزمایشی، زنجیرهٔ Whisper، Gemma و Piper پاسخ صوتی فارسی تولید کرد. در آزمون رونویسی کنترل‌شده، هر دو شکل نوشتاری بیدارباش و حفظ زمینهٔ نوبت قبلی بررسی شدند. Whisper در یک نوبت از آزمون صوت مصنوعی برخی کلمات را اشتباه شنید و زمان رونویسی هم بین نمونه‌ها متغیر بود. ارزیابی بیدارباش با گفتار واقعی، سنجش تأخیر و انتخاب صدای نهایی در آزمون شنیداری بعدی انجام می‌شود.
+A Windows audio check opened the microphone and speaker. Whisper, Gemma, and Piper produced Persian audio in a two-turn test with a speech file. A controlled transcription test covered both wake-word forms and follow-up context. Whisper misheard some words in one synthetic audio turn, and transcription time varied across samples. Real-speech wake-word tests, latency measurement, and final voice selection are pending.
 
-- مدل‌ها را جداگانه با ورودی ثابت اجرا کنیم. زمان رونویسی، اولین متن مدل زبانی و اولین صوت TTS را ثبت کنیم.
-- زنجیرهٔ کامل را در اجرای سرد و گرم بسنجیم. معیار اصلی زمان پایان صحبت کاربر تا شروع پخش پاسخ است. میانه و صدک ۹۵ را در چند اجرای تکراری ثبت کنیم.
-- مجموعهٔ ثابت فارسی شامل سؤال کوتاه و بلند، مکث، نام، عدد، فارسی همراه کلمهٔ انگلیسی، صدای محیط و سکوت باشد. رونویسی، درستی پاسخ و طبیعی‌بودن صدا را جدا بررسی کنیم.
-- پذیرش نسخهٔ اول شامل یک دور مکالمهٔ فارسی، چند نوبت پیاپی در همان جلسه، برگشت به حالت آماده بعد از سکوت یا خطای سرویس، و اجرای همان سناریو با اینترنت قطع‌شده پس از آماده‌سازی مدل‌هاست. هدف عددی تأخیر را با نتیجهٔ آزمایش و تجربهٔ شنیدن تعیین می‌کنیم.
+- Run the models individually on fixed inputs. Record transcription time, time to the language model's first text, and time to the first synthesized audio.
+- Measure cold and warm runs of the full pipeline. Use the interval from the end of user speech to the start of playback, and record the median and 95th percentile over repeated runs.
+- Use a fixed Persian test set with short and long questions, pauses, names, numbers, Persian with English words, background noise, and silence. Evaluate transcription, answer accuracy, and voice naturalness separately.
+- Check one Persian conversation, consecutive turns in the same session, return to idle after silence or a service error, and the same scenario offline once the models are ready. Set a latency target after listening to the results.
 
-## ساختار پیشنهادی Fındıq
+## Proposed project structure
 
 ```text
 FINDIQ/
@@ -121,78 +119,83 @@ FINDIQ/
 └── tests/
 ```
 
-یک بک‌اند ماژولار پایتون و FastAPI می‌تواند نقطهٔ اتصال دستگاه باشد. منطق جلسه، سیاست فعال‌سازی و قالب پاسخ صوتی در ماژول دستیار قرار می‌گیرند. نام مدل‌ها، آدرس محلی Ollama و گزینهٔ TTS از تنظیمات خوانده می‌شوند و سرویس‌های Pipecat در نقطهٔ ساخت برنامه به هم وصل می‌شوند. برای Shenava، TTS سفارشی یا پروتکل برد، پس از اثبات نیاز adapter اضافه می‌کنیم. ماژول‌های ربات و مکالمه، پوشهٔ Firmware و تنظیمات استقرار هنگام رسیدن به همان مرحله وارد پروژه می‌شوند.
+A modular Python backend with FastAPI can host the device connection. The voice assistant module owns session logic, wake behavior, and the response format. Model names, the local Ollama address, and TTS options come from settings. Pipecat services are wired together when the application starts. Add adapters for Shenava, custom TTS, or the board protocol where integration needs them. The robot and conversation modules, firmware, and deployment settings will be added as those stages begin.
 
-## اتصال ربات فیزیکی
+## Physical robot integration
 
-### قطعات مطرح‌شده در گفت‌وگو
+### Hardware
 
-| نقش | Saba AI | Fındıq |
+| Role | Saba AI | Fındıq |
 | --- | --- | --- |
-| برد | ESP32‑S3 SuperMini | ESP32‑S3 UNO با ماژول دارای نشان `ESP32-S3-WROOM` و `N16R8`، مطابق عکس برد پروژه. ظرفیت اسمی ۱۶ مگابایت Flash و ۸ مگابایت PSRAM است. |
-| میکروفون | INMP441 دیجیتال با I2S | MAX9814 آنالوگ. مسیر ADC و تبدیل نمونه‌ها به قالب PCM قرارداد باید روی برد Fındıq بررسی شود. |
-| نمایشگر | SSD1306 تک‌رنگ با I2C | ماژول رنگی TJCTM24028 با کنترلر ILI9341، اندازهٔ ۲٫۸ اینچ و وضوح ۲۴۰ × ۳۲۰. رابط نمایشگر SPI است. |
-| تاچ | TTP223 | TTP223 در طرح Fındıq هم آمده است. رویداد و رفتار تاچ از صبا می‌آید و شمارهٔ پایه از برد Fındıq تعیین می‌شود. |
-| خروجی صوت | آمپلی‌فایر I2S مدل MAX98357A و بلندگوی روی بدنه | ماژول آمپلی‌فایر مونو I2S مدل MAX98357A برای بلندگوی داخلی انتخاب شد. اسپیکر بلوتوث فقط برای آزمایش نمونهٔ نرم‌افزاری مطرح شد. |
+| Board | ESP32-S3 SuperMini | ESP32-S3 UNO with an `ESP32-S3-WROOM` module marked `N16R8`. Nominal capacity is 16 MB of flash and 8 MB of PSRAM. |
+| Microphone | INMP441 digital microphone over I2S | MAX9814 analog microphone. Verify the ADC path and PCM conversion on the selected board. |
+| Display | Monochrome SSD1306 over I2C | 2.8-inch TJCTM24028 color display with an ILI9341 controller, a 240 × 320 resolution, and an SPI interface. |
+| Touch | TTP223 | TTP223. Use the Saba touch behavior as the reference and determine the GPIO on the selected board. |
+| Audio output | MAX98357A I2S amplifier and built-in speaker | MAX98357A mono I2S amplifier for the built-in speaker. Bluetooth speaker playback was considered for the software prototype. |
 
-مقادیر پایه و سیم‌کشی هر قطعه را با برد و ماژول انتخاب‌شدهٔ Fındıq بررسی می‌کنیم. قرارداد PCM و رویدادهای ربات مبنای تست سازگاری هستند. [مدار مرجع صبا](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/HARDWARE.md)
+Confirm pin assignments and wiring on the selected Fındıq board and modules. Use the reference PCM format and device events for compatibility testing. [Saba hardware reference][saba-hardware]
 
-### مراحل اتصال و آزمون
+### Connection and testing
 
-1. **سازگاری با مرجع.** ابتدا با همان قرارداد `/ws/robot` روی شبکهٔ محلی و Firmware مرجع بررسی می‌کنیم. در RDP فریم متنی JSON برای فرمان و رویداد و فریم باینری برای PCM تک‌کاناله، signed 16-bit little-endian با نرخ ۱۶ کیلوهرتز است. اتصال FastAPI به Pipecat برای این برد به نگاشت فریم‌ها و کنترل صف صدا نیاز دارد. در مرز ربات نرخ خروجی TTS را به ۱۶ کیلوهرتز تبدیل می‌کنیم. [قرارداد RDP](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/PROTOCOL.md) · [FastAPI WebSocket در Pipecat](https://docs.pipecat.ai/api-reference/server/services/transport/fastapi-websocket)
-2. **درایورهای Fındıq.** ورودی میکروفون، رسم چهره و متن و خروجی صدا روی قطعات Fındıq راه‌اندازی می‌شوند. Firmware صبا برای بررسی رفتار و قرارداد قابل اجراست. سازگاری نهایی باید روی برد و قطعات خود Fındıq آزمایش شود.
-3. **توقف و ادامهٔ مکالمه.** نسخهٔ اولیه می‌تواند هنگام پخش در وضعیت نیمه‌دوطرفه بماند. برای قطع پاسخ در حال پخش با صحبت کاربر، ورودی باید واقعاً در دسترس باشد و اکو مدیریت شود. Firmware مرجع هنگام پخش ارسال میکروفون را متوقف می‌کند. فرمان `audio.abort` صف پخش برد را متوقف می‌کند و `audio.eos` پایان ارسال پاسخ را اعلام می‌کند. تشخیص گفتار هم‌زمان، توقف صف در هر دو سمت و پاک شدن صوت قدیمی پس از قطع اتصال هرکدام تست جدا لازم دارند. [رفتار صوت در RDP](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/PROTOCOL.md)
-4. **ظاهر و بیدارباش.** وضعیت‌های آماده، گوش‌دادن و صحبت به انیمیشن وصل می‌شوند. بیدارباش صوتی و بیدارباش با تاچ مطابق رفتار صبا در دامنهٔ ربات فیزیکی قرار دارند. مدل بیدارباش مرجع برای «صبا» تنظیم شده است. Fındıq با دو تلفظ بیدار می‌شود. «فندق» با تلفظ فارسی و «Fındıq» با تلفظ نام پروژه باید با نمونه‌های جداگانه، عبارت‌های مشابه و صدای محیط آزموده شوند.
+1. **Reference compatibility.** Start with the `/ws/robot` endpoint and the reference firmware on a local network. RDP uses text JSON frames for commands and events and binary frames for 16 kHz, mono, signed 16-bit little-endian PCM. Map WebSocket frames to Pipecat, manage the audio queue, and resample TTS output to 16 kHz at the robot boundary. [RDP protocol][saba-protocol] · [Pipecat FastAPI WebSocket](https://docs.pipecat.ai/api-reference/server/services/transport/fastapi-websocket)
+2. **Fındıq drivers.** Bring up the microphone, display, and audio output for the selected hardware. Use the reference firmware for behavior and protocol tests, then verify compatibility on the actual Fındıq board and parts.
+3. **Interruptions and follow-ups.** The first version can stay half-duplex during playback. Interrupting a reply by speaking requires microphone input during playback and echo handling. The reference firmware stops microphone streaming during playback. `audio.abort` cancels the device playback queue, and `audio.eos` marks the end of a response. Test simultaneous speech detection, cancellation on both ends, and stale audio cleanup after disconnects. [RDP audio behavior][saba-protocol]
+4. **Display and wake behavior.** Tie idle, listening, and speaking states to animations. The physical robot should wake by voice or touch. The reference model is trained for the Saba wake word. Test the Persian pronunciation of Fandoq and the pronunciation of the project name with separate recordings, similar-sounding phrases, and background noise.
 
-## گزینه‌های اجرای بلندمدت
+## Longer-term runtime options
 
-| مسیر | وابستگی و کاربرد |
+| Option | Use case and requirements |
 | --- | --- |
-| لپ‌تاپ، مدل‌های محلی | میزبان نمونهٔ نرم‌افزاری و نخستین نسخهٔ فیزیکی Fındıq. لپ‌تاپ روی شبکهٔ محلی روشن می‌ماند و پس از آماده‌سازی مدل‌ها، پردازش مکالمه بدون اینترنت انجام می‌شود. |
-| سرور خانگی، مدل‌های محلی | برای ربات فعال بدون لپ‌تاپ شخصی، در صورتی که میزبان جایگزین توان اجرای مدل‌ها را داشته باشد. |
-| مدل زبانی ابری، STT و TTS محلی | فقط متن به API می‌رود. بار اجرای LLM از میزبان برداشته می‌شود و مکالمه به اینترنت وابسته است. |
-| VPS و API صوتی Realtime | گزینهٔ مرحلهٔ بعد برای رباتی که لپ‌تاپ شخصی خاموش است. VPS میزبان ارتباط است و پردازش صوت می‌تواند سمت ارائه‌دهنده باشد. برای اتصال بیرون از LAN، WSS، هویت دستگاه، مدیریت قطع اتصال و بودجهٔ مصرف باید طراحی شوند. [OpenAI Realtime API](https://developers.openai.com/api/docs/guides/realtime) |
-| میزبان اندرویدی | قابلیت مرجع برای اتصال ربات به گوشی و کنترل آن. پیاده‌سازی پس از اعتبارسنجی پایپ‌لاین محلی و رابط ربات انجام می‌شود. |
+| Laptop with local models | Hosts the software prototype and the first physical Fındıq. Keep the laptop on the local network. After models are prepared, conversation processing can run offline. |
+| Home server with local models | Keeps the robot running without the personal laptop when another machine can run the models. |
+| Cloud language model with local STT and TTS | Sends text to the API and offloads the language model. Conversations require internet access. |
+| VPS with a realtime voice API | An option for keeping the robot available when the laptop is off. The VPS hosts the connection and the provider can process audio. A remote connection requires WSS, device identity, reconnection behavior, and a usage budget. [OpenAI Realtime API](https://developers.openai.com/api/docs/guides/realtime) |
+| Android host | Connects and controls the robot from a phone. Implement after validating the local pipeline and the robot interface. |
 
-ChatGPT Plus و مصرف استاندارد OpenAI API صورت‌حساب مستقل دارند. اگر مسیر ابری انتخاب شود، مدل، دسترسی منطقه‌ای و قیمت همان زمان بررسی می‌شوند. کلید API در بک‌اند می‌ماند. قابلیت حافظهٔ بلندمدت، کنترل خانه و اجرای فرمان‌های بیرونی هم به تصمیم جداگانه دربارهٔ کاربرد و مجوز هر عمل نیاز دارند. [جزئیات Plus](https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus) · [قیمت API](https://openai.com/api/pricing/)
+ChatGPT Plus and standard OpenAI API usage are billed separately. If a cloud option is selected, check the model, regional availability, and pricing at that time. Keep the API key on the backend. Long-term memory, home control, and external commands require separate decisions about use and authorization. [ChatGPT Plus](https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus) · [OpenAI API pricing](https://openai.com/api/pricing/)
 
-## ترتیب کار
+## Roadmap
 
-1. آماده‌سازی مدل‌ها و ثبت نتیجهٔ نمونه‌های فارسی ثابت برای STT، LLM و TTS روی لپ‌تاپ.
-2. اتصال پایپ‌لاین Pipecat به صوت دستگاه، تأیید مکالمهٔ آفلاین و اندازه‌گیری تأخیر تا اولین صدا.
-3. اضافه کردن اتصال FastAPI و آزمایش قرارداد RDP با فریم‌های نمونه یا Firmware مرجع.
-4. انتخاب برد و قطعات، اتصال نمایشگر و تاچ، و تست پخش، قطع اتصال و بازیابی روی دستگاه.
-5. تکمیل و آزمون قابلیت‌های مرجع شامل بیدارباش، تاریخچه، کنترل صدا و چهره، تنظیمات Wi‑Fi، تله‌متری و ابزارهای میزبان اندرویدی. سپس انتخاب نحوهٔ کارکرد بدون لپ‌تاپ شخصی.
+1. Prepare the speech models and record results for STT, LLM, and TTS on a fixed set of Persian samples.
+2. Run the Pipecat pipeline with device audio, confirm an offline conversation, and measure time to first audio.
+3. Add a FastAPI connection and test RDP with sample frames or the reference firmware.
+4. Select the board and parts, connect the display and touch sensor, and test playback, interruptions, and recovery on the device.
+5. Complete and test wake behavior, history, audio and facial controls, Wi-Fi setup, telemetry, and Android host tools. Then decide how the robot should run without the personal laptop.
 
-## تصمیم‌های ثبت‌شده
+## Hardware decisions and open items
 
-- نسخهٔ فیزیکی اول Fındıq میکروفون و بلندگوی داخلی خودش را دارد و پردازش گفتار، مدل زبانی و تولید صدا روی لپ‌تاپ انجام می‌شود. کارکرد بدون لپ‌تاپ برای مرحلهٔ بعد است.
-- برد اصلی Fındıq همان ESP32‑S3 UNO ارسالی است. روی ماژول عبارت‌های `ESP32-S3-WROOM` و `N16R8` دیده می‌شوند. ظرفیت اسمی بر اساس کد N16R8 ثبت شده است و در زمان راه‌اندازی برد، تشخیص Flash و PSRAM جداگانه بررسی می‌شود. [مرجع مشخصات N16R8](https://documentation.espressif.com/api/resource/doc/file/3yD6w5Y5/FILE/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf#page=3)
-- خواندن برچسب‌های GPIO در عکس برای شناسایی کانکتورها مفید است. تخصیص نهایی پایه‌های ADC، نمایشگر و I2S باید با مستندات یا آزمون همین برد انجام شود.
-- هر دو شکل شنیداری «فندق» با تلفظ فارسی و «Fındıq» با تلفظ نام پروژه باید ربات را بیدار کنند.
-- صدای پیش‌فرض پس از شنیدن نمونه‌های فارسی بر اساس طبیعی‌بودن انتخاب می‌شود. برای مقایسه، وضوح نام‌ها و عددها و تأخیر تا شروع پخش هم ثبت می‌شود. [تنظیم صدای صبا](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/server/config.py#L197)
-- آمپلی‌فایر بلندگوی داخلی، ماژول مونو I2S مدل MAX98357A است. توان ۳٫۲ وات در دیتاشیت برای تغذیهٔ ۵ ولت، بار ۴ اهم و اعوجاج به‌همراه نویز ۱۰٪ گزارش شده است. [دیتاشیت Analog Devices](https://www.analog.com/media/en/technical-documentation/data-sheets/MAX98357A-MAX98357B.pdf#page=5)
+- The first physical Fındıq has a built-in microphone and speaker. Transcription, language model inference, and synthesis run on the laptop. Standalone operation comes later.
+- The selected board is marked `ESP32-S3-WROOM` and `N16R8`. Confirm flash and PSRAM capacities during bring-up. Verify the ADC, display, and I2S GPIO assignments against the board documentation or hardware tests. [N16R8 specifications](https://documentation.espressif.com/api/resource/doc/file/3yD6w5Y5/FILE/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf#page=3)
+- Wake-word detection should accept both the Persian pronunciation and the project-name pronunciation.
+- Choose the default Persian voice after listening to the candidates. Compare the clarity of names and numbers, and measure time to playback. [Saba voice settings][saba-voice]
+- Use the MAX98357A mono I2S amplifier for the built-in speaker. The datasheet lists 3.2 W at 5 V into a 4 Ω load at 10% THD+N. [Analog Devices datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/MAX98357A-MAX98357B.pdf#page=5)
 
-### نمایشگر تأییدشدهٔ Fındıq
+### Display
 
-- در عکس ماژول TJCTM24028، برچسب‌های `SCK`، `SDI(MOSI)`، `SDO(MISO)`، `CS`، `DC` و `RESET` برای نمایشگر دیده می‌شوند. شمارهٔ GPIO روی ESP32‑S3 UNO هنگام طراحی سیم‌کشی ثبت می‌شود. [نمونهٔ اتصال SPI برای ILI9341](https://learn.adafruit.com/user-space-spi-tft-python-library-ili9341-2-8/wiring)
-- پایه‌های `T_*` و `SD_*` متعلق به مسیرهای مجزای تاچ و کارت حافظه روی ماژول‌اند. عملکرد بیدارباش و قطع پخش با TTP223 در مشخصات Fındıq ثبت شده است.
-- چشم‌ها و نمایش متن فارسی برای وضوح TFT طراحی می‌شوند. برای سازگاری با میزبان صبا، نمایش بیت‌مپ تک‌رنگ ۱۲۸ × ۶۴ مرجع باید روی TFT هم قابل آزمون باشد. انتقال تصویر رنگی با وضوح کامل در صورت نیاز به قرارداد جدا نیاز دارد. [قرارداد نمایش صبا](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/PROTOCOL.md#3-display-subsystem--full-screen-text-mode)
+- The TJCTM24028 module exposes `SCK`, `SDI(MOSI)`, `SDO(MISO)`, `CS`, `DC`, and `RESET` for the display. Record the ESP32-S3 UNO pin mapping when designing the wiring. [ILI9341 SPI wiring reference](https://learn.adafruit.com/user-space-spi-tft-python-library-ili9341-2-8/wiring)
+- The `T_*` and `SD_*` pins are for the module's separate touch interface and SD card. The TTP223 handles wake and playback interruption in the Fındıq design.
+- Design the eyes and Persian text layout for the TFT resolution. Test the reference 128 × 64 monochrome bitmap on the TFT for compatibility. Full-resolution color images would need a separate protocol decision. [Saba display protocol][saba-display]
 
-## مشخصات تکمیل‌نشده
+### Speaker
 
-| قطعهٔ Fındıq | مشخصه | مقدار |
-| --- | --- | --- |
-| بلندگوی داخلی موجود | مدل | |
-| بلندگوی داخلی موجود | امپدانس | |
-| بلندگوی داخلی موجود | توان نامی | |
+Record the built-in speaker model, impedance, and power rating after checking its label. The Saba reference circuit specifies a 4 Ω, 3 W speaker. [Saba speaker circuit][saba-speaker]
 
-در مدار نمونهٔ صبا بلندگوی ۴ اهم / ۳ وات آمده است. مشخصات بلندگوی Fındıq پس از بررسی برچسب خود قطعه ثبت می‌شود. [مدار صوت خروجی صبا](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/HARDWARE.md#43-audio-amplifier-interface-max98357a-i2s1-tx)
+## First milestone
 
-## مرز مرحلهٔ اول
+Get a multi-turn Persian conversation working with the laptop microphone and speaker. After verifying offline operation and measuring latency and speech quality, connect the same host to the physical robot over RDP. Finalize the board pinout, built-in speaker, and speech synthesis model during implementation and testing. Evaluate an alternate host and standalone operation after testing the physical version.
 
-اول یک مکالمهٔ چندنوبتی فارسی را روی لپ‌تاپ و با صوت همان دستگاه راه می‌اندازیم. پس از تأیید کارکرد آفلاین و سنجش کیفیت و تأخیر، همین میزبان را از طریق RDP به ربات فیزیکی وصل می‌کنیم. پایه‌های برد، بلندگوی موجود و مدل نهایی تولید صدا در زمان پیاده‌سازی و آزمون تکمیل می‌شوند. انتخاب میزبان جایگزین و اجرای مستقل پس از آزمون نسخهٔ فیزیکی انجام می‌شود.
+## License
 
-## مجوز
+Fındıq's code is released under the [MIT License](LICENSE). Dependencies and separately downloaded models have their own licenses.
 
-کد Fındıq با [مجوز MIT](LICENSE) منتشر می‌شود. وابستگی‌ها و مدل‌هایی که جداگانه دریافت می‌شوند، مجوزهای خودشان را دارند.
+[saba-source]: https://github.com/mthri/saba-ai/tree/23ad89e712f3c533008fea263471289db25e5c61
+[saba-firmware]: https://github.com/mthri/saba-ai/tree/23ad89e712f3c533008fea263471289db25e5c61/firmware/esp32
+[saba-server]: https://github.com/mthri/saba-ai/tree/23ad89e712f3c533008fea263471289db25e5c61/server
+[saba-protocol]: https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/PROTOCOL.md
+[saba-hardware]: https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/HARDWARE.md
+[saba-license]: https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/LICENSE
+[saba-features]: https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/README.md#-key-features
+[saba-touch]: https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/server/ai/assistant.py#L411
+[saba-voice]: https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/server/config.py#L197
+[saba-display]: https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/PROTOCOL.md#3-display-subsystem--full-screen-text-mode
+[saba-speaker]: https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/HARDWARE.md#43-audio-amplifier-interface-max98357a-i2s1-tx

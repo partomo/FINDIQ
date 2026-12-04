@@ -19,7 +19,10 @@ PERSIAN_LETTER = re.compile(r"[\u0620-\u063f\u0641-\u064a\u066e-\u06d3\u06fa-\u0
 LATIN_LETTER = re.compile(r"[a-z]", re.IGNORECASE)
 PERSIAN_WORD = r"[\u0600-\u06ff\u200c]+"
 SCRIPT_RUNS = re.compile(rf"({PERSIAN_WORD}(?:\s+{PERSIAN_WORD})*)")
-PHONE_ALIASES = str.maketrans({"ɒ": "ɑ", "ɣ": "q", "ʁ": "q", "،": ",", "؟": "?", "؛": ";"})
+PHONE_ALIASES = str.maketrans({
+    "ɒ": "ɑ", "ɣ": "q", "ʁ": "q",
+    "\N{ARABIC COMMA}": ",", "\N{ARABIC QUESTION MARK}": "?", "\N{ARABIC SEMICOLON}": ";",
+})
 VOWELS = "aeiouɑɐæəɛɚɜɪɔʊʌᵻ"
 
 
