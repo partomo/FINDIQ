@@ -21,7 +21,7 @@ The laptop prototype comes first. The electronics and drivers will use the parts
 | --- | --- |
 | Voice assistant | Wake word, speech start and end detection, multi-turn conversation, local processing, and an optional API provider. |
 | Touch | A tap on the TTP223 or the on-screen control starts a conversation from idle or cancels processing or playback and returns the robot to idle. While listening, a tap extends the listening window. [Saba touch handling][saba-touch] |
-| Face and display | Two-dimensional eye movement, blinking, expressions for common states, and right-to-left Persian text and notifications. Drawing and resolution will match the Fındıq display. |
+| Face and display | Two-dimensional eye movement, blinking, and expressions for common states. Fixed device messages are in English for the first physical release. The display is also planned to support right-to-left Persian text. Drawing and resolution will match the Fındıq display. |
 | Device audio | Microphone input, speaker output, volume, beeps, microphone control, and immediate playback cancellation. In half-duplex mode, speaker output must stay out of the conversation input. |
 | Connectivity and diagnostics | Configure Wi-Fi and the host address from a phone using the robot's temporary setup network. Report signal strength, free memory, buffer state, and audio level. Support restarting the device from the host. |
 | Host tools | Keep conversation context in memory for the first release. Provide Python controls and test tools. The planned Android host can control gaze and expressions, send text, and provide walkie-talkie and microphone monitoring controls. |
@@ -146,9 +146,13 @@ Confirm pin assignments and wiring on the selected Fındıq board and modules. U
 3. **Interruptions and recovery.** Keep the first physical version half-duplex during playback. Both touch controls cancel the active turn and clear queued audio through `audio.abort`. `audio.eos` marks normal completion. When the connection drops, cancel the unfinished turn on the host and stop playback and clear queued audio on the board. The board retries the connection automatically and returns to idle once reconnected, ready for a new turn. Test cancellation on both ends and confirm that reconnecting starts with an empty audio queue. Voice interruption requires microphone input during playback and echo handling. [RDP audio behavior][saba-protocol]
 4. **Display and wake behavior.** Tie idle, listening, and speaking states to animations. The physical robot should wake by voice or touch. The reference model is trained for the Saba wake word. Test the Persian pronunciation of Fandoq and the pronunciation of the project name with separate recordings, similar-sounding phrases, and background noise.
 
+### Interaction recovery
+
+If the host is disconnected, tapping the touchscreen start control or the TTP223 sensor shows an English connection status message on the display. The robot continues trying to reconnect. If a turn fails while the host is still connected, the robot shows a short English error message, plays a beep, and reopens the listening window so the user can repeat the request.
+
 ### Network setup
 
-When the robot powers up without saved Wi-Fi settings, it starts a temporary setup network. The display shows how to connect and gives the temporary network password. Join that network from a phone and open the setup page in the browser. Enter the Wi-Fi network name and password and the laptop's address. Evaluate direct entry on the robot's touchscreen as an optional setup method if it is practical on the selected display.
+When the robot powers up without saved Wi-Fi settings, it starts a temporary setup network. The display shows connection instructions in English and gives the temporary network password. Join that network from a phone and open the setup page in the browser. Enter the Wi-Fi network name and password and the laptop's address. Evaluate direct entry on the robot's touchscreen as an optional setup method if it is practical on the selected display.
 
 Reopen the setup network from the touchscreen menu or by holding the TTP223 sensor. If the laptop's address changes, enter the new address on the setup page. The robot saves the settings once it joins the Wi-Fi network. If the laptop is offline, the robot keeps the saved settings and waits for the host connection. If joining Wi-Fi fails, the robot retains any previously saved settings and keeps the setup page available for corrections.
 
