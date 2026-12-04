@@ -12,6 +12,8 @@ The current code does not yet expose a FastAPI application or connect to the ESP
 
 The CLI assembles the local audio transport, bilingual speech adapters, selected language model, and a fresh turn coordinator for each worker. The coordinator accepts plain transcripts, language codes, and playback notifications. It returns an acknowledgement or a user request. The Pipecat adapter translates those decisions into pipeline frames and keeps the model's message history in the worker's in-memory context.
 
+The coordinator tracks idle, listening, processing, and speaking. It uses speech onset to decide whether a follow-up began within the 30-second window. Playback completion opens a new window. A laptop service error returns the coordinator to idle. The robot interaction uses the same coordinator with a spoken “Beepo!” cue. A listening tap extends the deadline. A tap during a response returns the turn ID to cancel and opens listening. Adapters retain the originating ID on delayed events so cancelled work cannot complete a newer turn. A connected robot receives error feedback and a ready beep when its microphone is enabled.
+
 ## Planned Device Runtime
 
 In the first physical release, the connected board streams microphone audio over the local network while idle with the microphone enabled so the host can detect the wake phrase. The host owns wake phrase detection and the listening window. The device controls microphone capture and reports touches to the host.

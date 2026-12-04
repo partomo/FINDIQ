@@ -5,8 +5,9 @@ from contextlib import ExitStack
 from unittest.mock import AsyncMock, patch
 
 from pipecat.frames.frames import (
-    BotStartedSpeakingFrame, BotStoppedSpeakingFrame, Frame, InputAudioRawFrame,
-    LLMContextFrame, TranscriptionFrame,
+    BotStartedSpeakingFrame, BotStoppedSpeakingFrame, ControlFrame, Frame, InputAudioRawFrame,
+    LLMContextFrame, LLMFullResponseEndFrame, LLMFullResponseStartFrame, TranscriptionFrame,
+    TTSAudioRawFrame, TTSTextFrame,
 )
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.workers.runner import WorkerRunner
@@ -21,6 +22,10 @@ class PassThrough(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
+class ReplyDelivered(ControlFrame):
+    pass
+
+
 class ModelDouble(FrameProcessor):
     def __init__(self) -> None:
         super().__init__()
@@ -30,6 +35,11 @@ class ModelDouble(FrameProcessor):
         await super().process_frame(frame, direction)
         if isinstance(frame, LLMContextFrame):
             self.requests.put_nowait(list(frame.context.get_messages()))
+            await self.push_frame(LLMFullResponseStartFrame())
+            await self.push_frame(TTSAudioRawFrame(bytes(640), 16000, 1))
+            await self.push_frame(TTSTextFrame("Hello there.", "sentence"))
+            await self.push_frame(LLMFullResponseEndFrame())
+            await self.push_frame(ReplyDelivered())
         else:
             await self.push_frame(frame, direction)
 
@@ -64,9 +74,21 @@ class LaptopWorkerTests(unittest.IsolatedAsyncioTestCase):
                 preflight = patches.enter_context(patch.object(main, "check_ollama"))
                 key = patches.enter_context(patch.object(main, "load_gemini_api_key", return_value="test-key"))
                 started = asyncio.get_running_loop().create_future()
+                delivered = asyncio.Event()
+                failed = asyncio.Event()
 
                 class TestRunner(WorkerRunner):
                     async def add_workers(self, worker):
+                        worker.set_reached_downstream_filter((ReplyDelivered,))
+
+                        @worker.event_handler("on_frame_reached_downstream")
+                        async def delivered_reply(_worker, _frame):
+                            delivered.set()
+
+                        @worker.event_handler("on_pipeline_error")
+                        async def failed_reply(_worker, _frame):
+                            failed.set()
+
                         @worker.event_handler("on_pipeline_started")
                         async def ready(_worker, _frame):
                             started.set_result(worker)
@@ -86,6 +108,19 @@ class LaptopWorkerTests(unittest.IsolatedAsyncioTestCase):
                         await worker.queue_frame(TranscriptionFrame("Fandog, hello", "", ""))
                         messages = await model.requests.get()
                         self.assertEqual(messages, [{"role": "user", "content": "hello"}])
+                        await delivered.wait()
+                        delivered.clear()
+                        await worker.queue_frame(TranscriptionFrame("follow up", "", ""))
+                        messages = await model.requests.get()
+                        self.assertEqual([message["content"] for message in messages],
+                                         ["hello", "Hello there.", "follow up"])
+                        await delivered.wait()
+                        await model.push_error("test service error")
+                        await failed.wait()
+                        await worker.queue_frame(TranscriptionFrame("background again", "", ""))
+                        await worker.queue_frame(TranscriptionFrame("Fandog, restart", "", ""))
+                        messages = await model.requests.get()
+                        self.assertEqual(messages[-1]["content"], "restart")
                 finally:
                     await runner.cancel()
                     await asyncio.wait_for(running, 10)

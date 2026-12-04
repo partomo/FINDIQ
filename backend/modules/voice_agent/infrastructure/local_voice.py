@@ -16,9 +16,13 @@ from pipecat.frames.frames import (
     BotStoppedSpeakingFrame,
     Frame,
     InputAudioRawFrame,
+    LLMFullResponseEndFrame,
+    LLMFullResponseStartFrame,
     LLMMessagesAppendFrame,
+    TTSAudioRawFrame,
     TTSSpeakFrame,
     TranscriptionFrame,
+    VADUserStartedSpeakingFrame,
 )
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -37,7 +41,7 @@ from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 from pipecat.utils.text.transforms import strip_markdown
 from piper.download_voices import download_voice
 
-from backend.modules.voice_agent.application.turns import Acknowledge, SubmitRequest, TurnCoordinator
+from backend.modules.voice_agent.application.turns import Acknowledge, SpeechStart, SubmitRequest, TurnCoordinator
 from backend.modules.voice_agent.infrastructure.turn_timing import TurnTimingObserver
 from backend.modules.voice_agent.infrastructure.bilingual_stt import BilingualSTT
 from backend.modules.voice_agent.infrastructure.bilingual_tts import BilingualTTS
@@ -168,16 +172,16 @@ class ConversationGate(FrameProcessor):
     def __init__(self, coordinator: TurnCoordinator):
         super().__init__()
         self.coordinator = coordinator
+        self._speech_start: SpeechStart | None = None
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
         await super().process_frame(frame, direction)
-        if isinstance(frame, BotStartedSpeakingFrame):
-            self.coordinator.playback_started()
-        elif isinstance(frame, BotStoppedSpeakingFrame):
-            self.coordinator.playback_finished()
+        if direction == FrameDirection.DOWNSTREAM and isinstance(frame, VADUserStartedSpeakingFrame):
+            self._speech_start = self.coordinator.speech_started()
 
         if direction == FrameDirection.DOWNSTREAM and isinstance(frame, TranscriptionFrame):
-            decision = self.coordinator.transcript(frame.text, frame.language)
+            decision = self.coordinator.transcript(frame.text, frame.language, started=self._speech_start)
+            self._speech_start = None
             if isinstance(decision, Acknowledge):
                 await self.push_frame(TTSSpeakFrame(decision.text, append_to_context=False))
             elif isinstance(decision, SubmitRequest):
@@ -185,6 +189,41 @@ class ConversationGate(FrameProcessor):
                     LLMMessagesAppendFrame(messages=[{"role": "user", "content": decision.text}], run_llm=True)
                 )
             return
+        await self.push_frame(frame, direction)
+
+
+class PlaybackEvents(FrameProcessor):
+    """Observe the ordered response after the output transport drains its queue."""
+
+    def __init__(self, coordinator: TurnCoordinator):
+        super().__init__()
+        self.coordinator = coordinator
+        self._response: int | None = None
+        self._playing: int | None = None
+        self._received_audio = False
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        await super().process_frame(frame, direction)
+        if direction == FrameDirection.DOWNSTREAM:
+            if isinstance(frame, LLMFullResponseStartFrame):
+                self._response = self.coordinator.turn_id
+                self._received_audio = False
+            elif isinstance(frame, (BotStartedSpeakingFrame, TTSAudioRawFrame)):
+                turn_id = self._response if self._response is not None else self.coordinator.turn_id
+                if isinstance(frame, BotStartedSpeakingFrame):
+                    self._playing = turn_id
+                self._received_audio = True
+                self.coordinator.playback_started(turn_id)
+            elif isinstance(frame, BotStoppedSpeakingFrame) and self._playing is not None:
+                if self._response is None:
+                    self.coordinator.playback_finished(self._playing)
+                self._playing = None
+            elif isinstance(frame, LLMFullResponseEndFrame) and self._response is not None:
+                if not self._received_audio:
+                    self.coordinator.service_failed(self._response)
+                elif self._playing is None:
+                    self.coordinator.playback_finished(self._response)
+                self._response = None
         await self.push_frame(frame, direction)
 
 
@@ -280,10 +319,11 @@ def assemble_voice_worker(
             llm,
             tts,
             transport.output(),
+            PlaybackEvents(coordinator),
             context.assistant(),
         ]
     )
-    return PipelineWorker(
+    worker = PipelineWorker(
         pipeline,
         observers=[TurnTimingObserver()] if measure else None,
         enable_rtvi=False,
@@ -293,6 +333,12 @@ def assemble_voice_worker(
             audio_out_sample_rate=SAMPLE_RATE_OUT,
         ),
     )
+
+    @worker.event_handler("on_pipeline_error")
+    async def on_pipeline_error(_worker, _frame):
+        coordinator.service_failed(coordinator.turn_id)
+
+    return worker
 
 
 def build_voice_worker(

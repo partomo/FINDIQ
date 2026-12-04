@@ -4,6 +4,7 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from enum import Enum
 
 from backend.modules.voice_agent.application.wake_phrase import command_after_wake_phrase
 
@@ -15,44 +16,136 @@ FOLLOW_UP_SECONDS = 30
 PERSIAN_ACKNOWLEDGEMENT = "\u0628\u0644\u0647\u060c \u06af\u0648\u0634 \u0645\u06cc\u200c\u062f\u0645."
 
 
+class ConversationState(str, Enum):
+    IDLE = "idle"
+    LISTENING = "listening"
+    PROCESSING = "processing"
+    SPEAKING = "speaking"
+
+
 @dataclass(frozen=True)
 class Acknowledge:
     text: str
+    turn_id: int
 
 
 @dataclass(frozen=True)
 class SubmitRequest:
     text: str
+    turn_id: int
+
+
+@dataclass(frozen=True)
+class CancelTurn:
+    turn_id: int
+
+
+@dataclass(frozen=True)
+class ErrorFeedback:
+    message: str
+    ready_beep: bool
+
+
+@dataclass(frozen=True)
+class SpeechStart:
+    turn_id: int
+    state: ConversationState
 
 
 class TurnCoordinator:
-    def __init__(self, *, always_listen: bool = False, clock: Callable[[], float] = time.monotonic):
+    def __init__(
+        self, *, always_listen: bool = False, robot: bool = False,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self._clock = clock
         self._always_listen = always_listen
+        self._robot = robot
+        self._state = ConversationState.IDLE
         self._listen_until = 0.0
-        self._speaking = False
+        self._cue_pending = False
+        self._cue_playing = False
+        self.turn_id = 0
         self.language = "en"
 
-    def playback_started(self) -> None:
-        self._speaking = True
+    @property
+    def state(self) -> ConversationState:
+        if self._state == ConversationState.LISTENING and self._clock() >= self._listen_until:
+            self._state = ConversationState.IDLE
+        return self._state
 
-    def playback_finished(self) -> None:
-        self._speaking = False
+    def _listen(self) -> None:
+        self._state = ConversationState.LISTENING
         self._listen_until = self._clock() + FOLLOW_UP_SECONDS
 
-    def transcript(self, text: str, language: str | None) -> Acknowledge | SubmitRequest | None:
+    def _acknowledge(self) -> Acknowledge:
+        self._listen()
+        self._cue_pending = True
+        if self._robot:
+            return Acknowledge("Beepo!", self.turn_id)
+        text = PERSIAN_ACKNOWLEDGEMENT if self.language == "fa" else "Yes, I'm listening."
+        return Acknowledge(text, self.turn_id)
+
+    def tap(self) -> Acknowledge | CancelTurn | None:
+        state = self.state
+        if state == ConversationState.LISTENING:
+            self._listen()
+            return None
+        previous = self.turn_id
+        self.turn_id += 1
+        self._cue_playing = self._cue_pending = False
+        if state in (ConversationState.PROCESSING, ConversationState.SPEAKING):
+            self._listen()
+            return CancelTurn(previous)
+        return self._acknowledge()
+
+    def playback_started(self, turn_id: int) -> None:
+        if turn_id != self.turn_id:
+            return
+        if self._cue_pending:
+            self._cue_playing = True
+        elif self._state == ConversationState.PROCESSING:
+            self._state = ConversationState.SPEAKING
+
+    def playback_finished(self, turn_id: int) -> None:
+        if turn_id != self.turn_id or not (self._cue_playing or self._state == ConversationState.SPEAKING):
+            return
+        self._cue_playing = self._cue_pending = False
+        self._listen()
+
+    def service_failed(
+        self, turn_id: int, *, connected: bool = True, microphone_enabled: bool = True,
+    ) -> ErrorFeedback | None:
+        if turn_id != self.turn_id:
+            return None
+        self.turn_id += 1
+        self._cue_playing = self._cue_pending = False
+        self._state = ConversationState.IDLE
+        if self._robot and connected:
+            if microphone_enabled:
+                self._listen()
+            return ErrorFeedback("Voice service error", ready_beep=microphone_enabled)
+        return None
+
+    def speech_started(self) -> SpeechStart:
+        state = ConversationState.SPEAKING if self._cue_playing else self.state
+        return SpeechStart(self.turn_id, state)
+
+    def transcript(
+        self, text: str, language: str | None, *, started: SpeechStart | None = None,
+    ) -> Acknowledge | SubmitRequest | None:
+        start = started or self.speech_started()
         text = text.strip()
-        if self._speaking or not text:
+        if not text or start.turn_id != self.turn_id:
+            return None
+        if start.state in (ConversationState.SPEAKING, ConversationState.PROCESSING):
             return None
         command = command_after_wake_phrase(text)
-        now = self._clock()
-        expired = now >= self._listen_until
         if command is None:
-            if expired and not self._always_listen:
+            if start.state == ConversationState.IDLE and not self._always_listen:
                 return None
             command = text
 
-        if expired:
+        if start.state == ConversationState.IDLE:
             self.language = "en"
         language_text = command or text
         persian = bool(PERSIAN_LETTER.search(language_text))
@@ -62,7 +155,9 @@ class TurnCoordinator:
         elif language in ("fa", "en"):
             self.language = language
 
-        self._listen_until = now + FOLLOW_UP_SECONDS
+        self.turn_id += 1
+        self._cue_pending = self._cue_playing = False
         if command:
-            return SubmitRequest(command)
-        return Acknowledge(PERSIAN_ACKNOWLEDGEMENT if self.language == "fa" else "Yes, I'm listening.")
+            self._state = ConversationState.PROCESSING
+            return SubmitRequest(command, self.turn_id)
+        return self._acknowledge()
