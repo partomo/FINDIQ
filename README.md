@@ -45,6 +45,8 @@ You can switch between Persian and English during a conversation or request a re
 
 Language detection runs on each turn. Multilingual Whisper transcribes speech when detection confidence is low. Recognition of words from a second language depends on language detection and transcription accuracy on that turn. Tiny-Ava uses the local eSpeak phonemizer for mixed text.
 
+The current default Persian voice is Gooya RizehPizeh v2 exp. It is the dedicated Persian synthesizer in the configured pipeline. Piper Amy remains the English voice, and Tiny-Ava handles mixed-script segments. Human listening comparisons and pronunciation scores are part of the speech baseline and should accompany any later voice change.
+
 ### Run locally
 
 The entry point is [backend/main.py](backend/main.py). Initial setup requires internet access to install dependencies and download models. The prototype loads speech models from disk and connects to Ollama on `127.0.0.1` by default. [Ollama for Windows](https://docs.ollama.com/windows)
