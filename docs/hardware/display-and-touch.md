@@ -27,6 +27,8 @@ The separate pads on the right are `SD_SCK`, `SD_MISO`, `SD_MOSI`, and `SD_CS` f
 
 ## ILI9341 display
 
+The firmware project contains a first diagnostic image for the 240 × 320 panel. It draws red, green, and blue bars and a full-area border. Build it from `firmware/` with PlatformIO and select the `esp32-s3-uno` environment. Confirm rotation, color order, and the border on the physical panel before changing the display rotation used for touch calibration.
+
 Check the state of the `J1` solder jumper shown in the photo and confirm the breakout's `VCC` and `LED` requirements before powering it. The controller datasheet covers the SPI interface. Use the breakout's documentation for its regulator and backlight wiring. [Ilitek ILI9341 datasheet](https://www.codevision.be/download/datasheets/ILI9341.pdf#page=63)
 
 ```mermaid
@@ -55,6 +57,8 @@ flowchart LR
 The display and touch controller share the SPI clock and data-out lines, with separate chip-selects and bus settings for each device. Start with `T_DO` as the only peripheral output on GPIO13. Connect TFT `SDO` to GPIO13 for display readback only after verifying that both outputs release the line when their corresponding device is deselected.
 
 Set the display rotation before calibrating. Record raw touch coordinates at the four corners and the center. Check that the mapped coordinates match the drawn targets, including the on-screen start control.
+
+The diagnostic firmware logs raw coordinates and TTP223 press, tap, hold, and release events over serial. Its initial high-level touch assumptions are provisional until checked against the installed breakout.
 
 When checking host compatibility, test the reference 128 × 64 monochrome bitmap on the TFT. Design the eyes and Persian text layout for the TFT resolution. Full-resolution color images require a separate protocol decision. [Saba display protocol](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/PROTOCOL.md#3-display-subsystem--full-screen-text-mode)
 
