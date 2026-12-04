@@ -20,7 +20,7 @@ The laptop prototype comes first. The electronics and drivers will use the parts
 | Area | Planned behavior |
 | --- | --- |
 | Voice assistant | Wake word, speech start and end detection, multi-turn conversation, local processing, and an optional API provider. |
-| Touch | Touch starts a conversation while idle, interrupts processing or playback and returns the robot to idle, or extends the listening window while listening. [Saba touch handling][saba-touch] |
+| Touch | A tap on the TTP223 or the on-screen control starts a conversation from idle or cancels processing or playback and returns the robot to idle. While listening, a tap extends the listening window. [Saba touch handling][saba-touch] |
 | Face and display | Two-dimensional eye movement, blinking, expressions for common states, and right-to-left Persian text and notifications. Drawing and resolution will match the Fındıq display. |
 | Device audio | Microphone input, speaker output, volume, beeps, microphone control, and immediate playback cancellation. In half-duplex mode, speaker output must stay out of the conversation input. |
 | Connectivity and diagnostics | Configure Wi-Fi and the host address on the device. Report signal strength, free memory, buffer state, and audio level. Support restarting the device from the host. |
@@ -134,7 +134,7 @@ A modular Python backend with FastAPI can host the device connection. The voice 
 | Board | ESP32-S3 SuperMini | ESP32-S3 UNO with an `ESP32-S3-WROOM` module marked `N16R8`. Nominal capacity is 16 MB of flash and 8 MB of PSRAM. |
 | Microphone | INMP441 digital microphone over I2S | MAX9814 analog microphone. Verify the ADC path and PCM conversion on the selected board. |
 | Display | Monochrome SSD1306 over I2C | 2.8-inch TJCTM24028 color display with an ILI9341 controller, a 240 × 320 resolution, and an SPI interface. |
-| Touch | TTP223 | TTP223. Use the Saba touch behavior as the reference and determine the GPIO on the selected board. |
+| Touch | TTP223 | TTP223 and the touch panel on the TJCTM24028 display. Verify both interfaces on the selected board. |
 | Audio output | MAX98357A I2S amplifier and built-in speaker | MAX98357A mono I2S amplifier for the built-in speaker. Bluetooth speaker playback was considered for the software prototype. |
 
 Confirm pin assignments and wiring on the selected Fındıq board and modules. Use the reference PCM format and device events for compatibility testing. [Saba hardware reference][saba-hardware]
@@ -143,7 +143,7 @@ Confirm pin assignments and wiring on the selected Fındıq board and modules. U
 
 1. **Reference compatibility.** Start with the `/ws/robot` endpoint and the reference firmware on a local network. RDP uses text JSON frames for commands and events and binary frames for 16 kHz, mono, signed 16-bit little-endian PCM. Map WebSocket frames to Pipecat, manage the audio queue, and resample TTS output to 16 kHz at the robot boundary. [RDP protocol][saba-protocol] · [Pipecat FastAPI WebSocket](https://docs.pipecat.ai/api-reference/server/services/transport/fastapi-websocket)
 2. **Fındıq drivers.** Bring up the microphone, display, and audio output for the selected hardware. Use the reference firmware for behavior and protocol tests, then verify compatibility on the actual Fındıq board and parts.
-3. **Interruptions and follow-ups.** The first version can stay half-duplex during playback. Interrupting a reply by speaking requires microphone input during playback and echo handling. The reference firmware stops microphone streaming during playback. `audio.abort` cancels the device playback queue, and `audio.eos` marks the end of a response. Test simultaneous speech detection, cancellation on both ends, and stale audio cleanup after disconnects. [RDP audio behavior][saba-protocol]
+3. **Interruptions and follow-ups.** Keep the first physical version half-duplex during playback. Both touch controls cancel the active turn and clear queued audio through `audio.abort`. `audio.eos` marks normal completion. Test cancellation on the host and the board, and clear stale audio after disconnects. Voice interruption requires microphone input during playback and echo handling. [RDP audio behavior][saba-protocol]
 4. **Display and wake behavior.** Tie idle, listening, and speaking states to animations. The physical robot should wake by voice or touch. The reference model is trained for the Saba wake word. Test the Persian pronunciation of Fandoq and the pronunciation of the project name with separate recordings, similar-sounding phrases, and background noise.
 
 ## Longer-term runtime options
@@ -177,7 +177,7 @@ ChatGPT Plus and standard OpenAI API usage are billed separately. If a cloud opt
 ### Display
 
 - The TJCTM24028 module exposes `SCK`, `SDI(MOSI)`, `SDO(MISO)`, `CS`, `DC`, and `RESET` for the display. Record the ESP32-S3 UNO pin mapping when designing the wiring. [ILI9341 SPI wiring reference](https://learn.adafruit.com/user-space-spi-tft-python-library-ili9341-2-8/wiring)
-- The `T_*` and `SD_*` pins are for the module's separate touch interface and SD card. The TTP223 handles wake and playback interruption in the Fındıq design.
+- The `T_*` and `SD_*` pins are for the module's separate touch interface and SD card. Confirm the touch controller and calibrate touch coordinates for the chosen display orientation during bring-up.
 - Design the eyes and Persian text layout for the TFT resolution. Test the reference 128 × 64 monochrome bitmap on the TFT for compatibility. Full-resolution color images would need a separate protocol decision. [Saba display protocol][saba-display]
 
 ### Speaker

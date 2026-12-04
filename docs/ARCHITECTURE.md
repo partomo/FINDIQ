@@ -26,6 +26,8 @@ Use **event-driven coordination** for speech frames, device events, and meaningf
 
 Represent conversation and device lifecycles as explicit state transitions when the next valid action depends on the current state. Test these transitions independently of framework, model, and hardware integrations.
 
+Route the touchscreen control and TTP223 tap through the same interaction handler. The device adapters translate their inputs into the same action, and the handler decides how it affects the current conversation state.
+
 ## Dependency Direction
 
 ```text
