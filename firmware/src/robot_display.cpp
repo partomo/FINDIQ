@@ -72,31 +72,38 @@ void RobotDisplay::render(uint32_t now) {
 
     const int gazeX = static_cast<int>(gazeX_ * 8.0f);
     const int gazeY = static_cast<int>(gazeY_ * 6.0f);
-    const int eyeY = 103 + gazeY;
+    const int eyeY = 99 + gazeY;
     const bool blinkNow = now < blinkUntil_;
     const bool worried = state_ == FaceState::Error;
     const bool sleepy = state_ == FaceState::MicrophoneOff;
-    const int eyeHeight = blinkNow ? 4 : sleepy ? 22 : worried ? 37 : 43;
-    const int leftX = 73 + gazeX;
-    const int rightX = 152 + gazeX;
+    int eyeHeight = blinkNow ? 4 : sleepy ? 24 : worried ? 38 : 45;
+    if (state_ == FaceState::Listening) eyeHeight = blinkNow ? 4 : 50;
+    const int leftX = 69 + gazeX;
+    const int rightX = 144 + gazeX;
 
-    screen_->fillRoundRect(leftX, eyeY, 27, eyeHeight, 12, kFaceColor);
-    screen_->fillRoundRect(rightX, eyeY, 27, eyeHeight, 12, kFaceColor);
+    screen_->fillRoundRect(leftX, eyeY, 32, eyeHeight, 15, kFaceColor);
+    screen_->fillRoundRect(rightX, eyeY, 32, eyeHeight, 15, kFaceColor);
+    if (!blinkNow && !sleepy) {
+        const int pupilY = eyeY + eyeHeight / 2 + (state_ == FaceState::Processing ? -7 : 1);
+        screen_->fillCircle(leftX + 16, pupilY, 9, kBackground);
+        screen_->fillCircle(rightX + 16, pupilY, 9, kBackground);
+        screen_->fillCircle(leftX + 19, pupilY - 4, 3, TFT_WHITE);
+        screen_->fillCircle(rightX + 19, pupilY - 4, 3, TFT_WHITE);
+    }
     if (worried) {
-        screen_->drawLine(leftX - 1, eyeY - 5, leftX + 16, eyeY - 10, kFaceColor);
-        screen_->drawLine(rightX + 10, eyeY - 10, rightX + 27, eyeY - 5, kFaceColor);
+        screen_->drawLine(leftX - 1, eyeY - 6, leftX + 16, eyeY - 11, kFaceColor);
+        screen_->drawLine(rightX + 14, eyeY - 11, rightX + 31, eyeY - 6, kFaceColor);
     }
 
     if (state_ == FaceState::Listening) {
         const int radius = 17 + static_cast<int>((now / 180) % 8);
-        screen_->drawCircle(kCenterX, 195, radius, TFT_GREEN);
-        screen_->drawCircle(kCenterX, 195, radius + 7, TFT_GREEN);
-        screen_->fillRoundRect(91, 187, 58, 13, 6, kBackground);
-        screen_->drawLine(103, 193, 113, 201, TFT_GREEN);
-        screen_->drawLine(113, 201, 127, 185, TFT_GREEN);
+        screen_->drawCircle(kCenterX, 190, radius, TFT_GREEN);
+        screen_->drawCircle(kCenterX, 190, radius + 7, TFT_GREEN);
+        screen_->drawLine(103, 194, 113, 201, TFT_GREEN);
+        screen_->drawLine(113, 201, 129, 183, TFT_GREEN);
     } else if (state_ == FaceState::Speaking) {
         const int mouthHeight = 12 + static_cast<int>((now / 110) % 4) * 4;
-        screen_->fillRoundRect(102, 184, 36, mouthHeight, 12, TFT_ORANGE);
+        screen_->fillRoundRect(102, 187, 36, mouthHeight, 12, TFT_ORANGE);
         screen_->drawCircle(33, 115, 17 + (now / 150) % 5, TFT_ORANGE);
         screen_->drawCircle(207, 115, 17 + (now / 150) % 5, TFT_ORANGE);
     } else if (state_ == FaceState::Processing) {
@@ -113,8 +120,10 @@ void RobotDisplay::render(uint32_t now) {
         screen_->drawLine(kCenterX, 190, kCenterX, 200, TFT_RED);
         screen_->fillCircle(kCenterX, 205, 2, TFT_RED);
     } else {
-        screen_->drawLine(101, 194, 120, 204, kFaceColor);
-        screen_->drawLine(120, 204, 139, 194, kFaceColor);
+        screen_->drawLine(101, 191, 110, 200, kFaceColor);
+        screen_->drawLine(110, 200, 120, 204, kFaceColor);
+        screen_->drawLine(120, 204, 130, 200, kFaceColor);
+        screen_->drawLine(130, 200, 139, 191, kFaceColor);
     }
 
     screen_->setTextDatum(MC_DATUM);
