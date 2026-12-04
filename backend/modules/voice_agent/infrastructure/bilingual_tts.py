@@ -15,8 +15,9 @@ from pipecat.services.piper.tts import PiperTTSService
 from pipecat.transcriptions.language import Language
 
 
-PERSIAN_LETTER = re.compile(r"[\u0620-\u063f\u0641-\u064a\u066e-\u06d3\u06fa-\u06fc]")
-LATIN_LETTER = re.compile(r"[a-z]", re.IGNORECASE)
+from backend.modules.voice_agent.application.turns import LATIN_LETTER, PERSIAN_LETTER
+
+
 PERSIAN_WORD = r"[\u0600-\u06ff\u200c]+"
 SCRIPT_RUNS = re.compile(rf"({PERSIAN_WORD}(?:\s+{PERSIAN_WORD})*)")
 PHONE_ALIASES = str.maketrans({

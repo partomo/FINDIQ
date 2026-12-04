@@ -2,7 +2,7 @@
 
 import ctypes
 import os
-import time
+from collections.abc import Callable
 from pathlib import Path
 from unicodedata import category
 
@@ -37,19 +37,16 @@ from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 from pipecat.utils.text.transforms import strip_markdown
 from piper.download_voices import download_voice
 
-from backend.modules.voice_agent.application.wake_phrase import command_after_wake_phrase
+from backend.modules.voice_agent.application.turns import Acknowledge, SubmitRequest, TurnCoordinator
 from backend.modules.voice_agent.infrastructure.turn_timing import TurnTimingObserver
 from backend.modules.voice_agent.infrastructure.bilingual_stt import BilingualSTT
-from backend.modules.voice_agent.infrastructure.bilingual_tts import BilingualTTS, LATIN_LETTER, PERSIAN_LETTER
+from backend.modules.voice_agent.infrastructure.bilingual_tts import BilingualTTS
 
 
 MODEL_DIR = Path(__file__).resolve().parents[4] / ".local" / "models"
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 SAMPLE_RATE_IN = 16_000
 SAMPLE_RATE_OUT = 24_000
-FOLLOW_UP_SECONDS = 30
-# "Yes, I'm listening." in Persian.
-PERSIAN_ACKNOWLEDGEMENT = "\u0628\u0644\u0647\u060c \u06af\u0648\u0634 \u0645\u06cc\u200c\u062f\u0645."
 WHISPER_FILES = ("config.json", "model.bin", "tokenizer.json", "vocabulary.txt")
 PIPER_SUFFIXES = (".onnx", ".onnx.json")
 SHENAVA_FILES = ("model.onnx", "tokens.txt")
@@ -168,60 +165,27 @@ class PlaybackAudioGate(FrameProcessor):
 class ConversationGate(FrameProcessor):
     """Keep local conversations idle until a wake phrase opens a listening window."""
 
-    def __init__(self, *, always_listen: bool = False):
+    def __init__(self, coordinator: TurnCoordinator):
         super().__init__()
-        self._always_listen = always_listen
-        self._listen_until = 0.0
-        self._bot_speaking = False
-        self.language = Language.EN
+        self.coordinator = coordinator
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
         await super().process_frame(frame, direction)
-
         if isinstance(frame, BotStartedSpeakingFrame):
-            self._bot_speaking = True
+            self.coordinator.playback_started()
         elif isinstance(frame, BotStoppedSpeakingFrame):
-            self._bot_speaking = False
-            self._listen_until = time.monotonic() + FOLLOW_UP_SECONDS
+            self.coordinator.playback_finished()
 
         if direction == FrameDirection.DOWNSTREAM and isinstance(frame, TranscriptionFrame):
-            if self._bot_speaking:
-                return
-            await self._process_transcript(frame.text.strip(), frame.language)
+            decision = self.coordinator.transcript(frame.text, frame.language)
+            if isinstance(decision, Acknowledge):
+                await self.push_frame(TTSSpeakFrame(decision.text, append_to_context=False))
+            elif isinstance(decision, SubmitRequest):
+                await self.push_frame(
+                    LLMMessagesAppendFrame(messages=[{"role": "user", "content": decision.text}], run_llm=True)
+                )
             return
-
         await self.push_frame(frame, direction)
-
-    async def _process_transcript(self, text: str, language: Language | None) -> None:
-        if not text:
-            return
-
-        command = command_after_wake_phrase(text)
-        expired = time.monotonic() >= self._listen_until
-        if command is None:
-            if not self._always_listen and expired:
-                return
-            command = text
-
-        if expired:
-            self.language = Language.EN
-        language_text = command or text
-        persian = bool(PERSIAN_LETTER.search(language_text))
-        latin = bool(LATIN_LETTER.search(language_text))
-        if persian != latin:
-            self.language = Language.FA if persian else Language.EN
-        elif language in (Language.FA, Language.EN):
-            self.language = language
-
-        self._listen_until = time.monotonic() + FOLLOW_UP_SECONDS
-        if not command:
-            acknowledgement = PERSIAN_ACKNOWLEDGEMENT if self.language == Language.FA else "Yes, I'm listening."
-            await self.push_frame(TTSSpeakFrame(acknowledgement, append_to_context=False))
-            return
-
-        await self.push_frame(
-            LLMMessagesAppendFrame(messages=[{"role": "user", "content": command}], run_llm=True)
-        )
 
 
 def build_llm_service(
@@ -253,55 +217,52 @@ def build_llm_service(
     )
 
 
-def build_voice_worker(
-    transport: BaseTransport,
-    *,
-    stt_model: str,
-    stt_device: str,
-    llm_model: str,
-    voice: str,
-    ollama_url: str,
-    always_listen: bool = False,
-    measure: bool = False,
-    gemini_api_key: str | None = None,
-) -> PipelineWorker:
+def require_assets(folder: Path, filenames: tuple[str, ...]) -> None:
+    for filename in filenames:
+        if not (folder / filename).is_file():
+            raise FileNotFoundError(f"Missing speech asset {folder / filename}. Run --prepare first.")
+
+
+def build_stt(stt_model: str, stt_device: str) -> BilingualSTT:
     whisper_path = MODEL_DIR / "whisper" / stt_model
     detector_path = MODEL_DIR / "whisper" / "tiny"
-    piper_cache = MODEL_DIR / "piper"
     shenava_path = MODEL_DIR / "shenava"
-    gooya_path = MODEL_DIR / "gooya-release"
-    tiny_ava_path = MODEL_DIR / "tiny-ava"
-    for folder, filenames in (
-        (whisper_path, WHISPER_FILES),
-        (detector_path, WHISPER_FILES),
-        (piper_cache, tuple(f"{voice}{suffix}" for suffix in PIPER_SUFFIXES)),
-        (shenava_path, SHENAVA_FILES),
-        (gooya_path, GOOYA_FILES),
-        (tiny_ava_path, TINY_AVA_FILES),
-    ):
-        for filename in filenames:
-            if not (folder / filename).is_file():
-                raise FileNotFoundError(f"Missing speech asset {folder / filename}. Run --prepare first.")
-
+    require_assets(whisper_path, WHISPER_FILES)
+    require_assets(detector_path, WHISPER_FILES)
+    require_assets(shenava_path, SHENAVA_FILES)
     selected_device, compute_type = select_stt_backend(stt_device)
     logger.info("Loading Whisper '{}' on {} ({})", stt_model, selected_device, compute_type)
-    stt = BilingualSTT(whisper_path, detector_path, shenava_path, selected_device, compute_type)
-    llm = build_llm_service(llm_model, ollama_url=ollama_url, gemini_api_key=gemini_api_key)
-    conversation = ConversationGate(always_listen=always_listen)
-    tts = BilingualTTS(
+    return BilingualSTT(whisper_path, detector_path, shenava_path, selected_device, compute_type)
+
+
+def build_tts(voice: str, session_language: Callable[[], str]) -> BilingualTTS:
+    piper_cache = MODEL_DIR / "piper"
+    gooya_path = MODEL_DIR / "gooya-release"
+    tiny_ava_path = MODEL_DIR / "tiny-ava"
+    require_assets(piper_cache, tuple(f"{voice}{suffix}" for suffix in PIPER_SUFFIXES))
+    require_assets(gooya_path, GOOYA_FILES)
+    require_assets(tiny_ava_path, TINY_AVA_FILES)
+    return BilingualTTS(
         gooya_path=gooya_path,
         tiny_ava_path=tiny_ava_path / "onnx",
-        session_language=lambda: conversation.language,
+        session_language=lambda: Language(session_language()),
         download_dir=piper_cache,
         settings=BilingualTTS.Settings(
-            voice=voice,
-            language=Language.EN_US,
-            length_scale=0.93,
-            noise_scale=0.4,
-            noise_w_scale=0.45,
+            voice=voice, language=Language.EN_US, length_scale=0.93, noise_scale=0.4, noise_w_scale=0.45,
         ),
         text_transforms=[("*", strip_markdown), ("*", strip_spoken_symbols)],
     )
+
+
+def assemble_voice_worker(
+    transport: BaseTransport,
+    stt: FrameProcessor,
+    llm: FrameProcessor,
+    tts: FrameProcessor,
+    coordinator: TurnCoordinator,
+    *,
+    measure: bool = False,
+) -> PipelineWorker:
     context = LLMContextAggregatorPair(
         LLMContext(),
         user_params=LLMUserAggregatorParams(
@@ -314,7 +275,7 @@ def build_voice_worker(
             PlaybackAudioGate(),
             VADProcessor(vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.5))),
             stt,
-            conversation,
+            ConversationGate(coordinator),
             context.user(),
             llm,
             tts,
@@ -331,4 +292,28 @@ def build_voice_worker(
             audio_in_sample_rate=SAMPLE_RATE_IN,
             audio_out_sample_rate=SAMPLE_RATE_OUT,
         ),
+    )
+
+
+def build_voice_worker(
+    transport: BaseTransport,
+    *,
+    stt_model: str,
+    stt_device: str,
+    llm_model: str,
+    voice: str,
+    ollama_url: str,
+    always_listen: bool = False,
+    measure: bool = False,
+    gemini_api_key: str | None = None,
+) -> PipelineWorker:
+    """Build the default local worker for programmatic audio transports."""
+    coordinator = TurnCoordinator(always_listen=always_listen)
+    return assemble_voice_worker(
+        transport,
+        build_stt(stt_model, stt_device),
+        build_llm_service(llm_model, ollama_url=ollama_url, gemini_api_key=gemini_api_key),
+        build_tts(voice, lambda: coordinator.language),
+        coordinator,
+        measure=measure,
     )

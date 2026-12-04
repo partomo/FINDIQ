@@ -10,6 +10,8 @@ The current prototype is a Python command-line application. It runs a Pipecat pi
 
 The current code does not yet expose a FastAPI application or connect to the ESP32 board. The FastAPI host and board protocol belong to the physical-device integration stage. Keep the current runnable prototype usable while introducing those boundaries.
 
+The CLI assembles the local audio transport, bilingual speech adapters, selected language model, and a fresh turn coordinator for each worker. The coordinator accepts plain transcripts, language codes, and playback notifications. It returns an acknowledgement or a user request. The Pipecat adapter translates those decisions into pipeline frames and keeps the model's message history in the worker's in-memory context.
+
 ## Planned Device Runtime
 
 In the first physical release, the connected board streams microphone audio over the local network while idle with the microphone enabled so the host can detect the wake phrase. The host owns wake phrase detection and the listening window. The device controls microphone capture and reports touches to the host.

@@ -97,7 +97,10 @@ async def run_voice(args: argparse.Namespace) -> None:
     from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
     from pipecat.workers.runner import WorkerRunner
 
-    from backend.modules.voice_agent.infrastructure.local_voice import build_voice_worker
+    from backend.modules.voice_agent.application.turns import TurnCoordinator
+    from backend.modules.voice_agent.infrastructure.local_voice import (
+        assemble_voice_worker, build_llm_service, build_stt, build_tts,
+    )
 
     transport = LocalAudioTransport(
         LocalAudioTransportParams(
@@ -107,16 +110,14 @@ async def run_voice(args: argparse.Namespace) -> None:
             output_device_index=args.output_device,
         )
     )
-    worker = build_voice_worker(
+    coordinator = TurnCoordinator(always_listen=args.always_listen)
+    worker = assemble_voice_worker(
         transport,
-        stt_model=args.stt_model,
-        stt_device=args.stt_device,
-        llm_model=llm_model,
-        voice=args.voice,
-        ollama_url=ollama_url,
-        always_listen=args.always_listen,
+        build_stt(args.stt_model, args.stt_device),
+        build_llm_service(llm_model, ollama_url=ollama_url, gemini_api_key=gemini_api_key),
+        build_tts(args.voice, lambda: coordinator.language),
+        coordinator,
         measure=args.measure,
-        gemini_api_key=gemini_api_key,
     )
 
     @worker.event_handler("on_pipeline_started")
