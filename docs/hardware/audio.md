@@ -4,6 +4,8 @@
 
 ## MAX9814 analog microphone
 
+The firmware diagnostic samples GPIO4 at 16 kHz, estimates and subtracts each DMA block's DC offset, and reports RMS and peak levels over serial. The capture output is centered PCM16 in memory for future WebSocket framing. Send `t` over serial to play a quiet 440 Hz tone through the MAX98357A. Confirm gain, clipping, channel routing, and output level with the physical modules before streaming or increasing tone amplitude.
+
 ```mermaid
 flowchart LR
     rail["Verified 3.3 V rail"] -->|VDD / VCC| microphone["MAX9814 breakout"]

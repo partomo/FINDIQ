@@ -3,6 +3,8 @@
 #include <TFT_eSPI.h>
 #include <XPT2046_Touchscreen.h>
 
+#include "audio_diagnostic.h"
+
 namespace {
 constexpr int kTouchCs = 8;
 constexpr int kTouchIrq = 6;
@@ -84,6 +86,9 @@ void setup() {
     display.init();
     touchscreen.begin(SPI);
     drawDiagnostic();
+    if (!startAudioDiagnostic()) {
+        Serial.println("Audio diagnostic initialization failed");
+    }
     Serial.println("Display and touch diagnostic ready");
 }
 
@@ -91,6 +96,12 @@ void loop() {
     const uint32_t now = millis();
     pollTouch(now);
     pollTtp223(now);
+    if (Serial.available() && Serial.read() == 't') playAudioTestTone();
+    static uint32_t lastAudioReport = 0;
+    if (now - lastAudioReport >= 250) {
+        pollAudioDiagnostic();
+        lastAudioReport = now;
+    }
     if (stableTtp && !ttpHeld && now - ttpPressedAt >= kHoldMs) {
         ttpHeld = true;
         Serial.println("ttp223 hold");
