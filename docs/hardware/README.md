@@ -16,15 +16,9 @@ Have a USB data cable, a multimeter, and jumper wires on the bench. Use a regula
 
 ## Connection overview
 
-```mermaid
-flowchart LR
-    microphone["MAX9814 microphone"] -->|Analog audio| board["ESP32-S3 UNO"]
-    sensor["TTP223 sensor"] -->|Digital touch signal| board
-    board -->|SPI display signals| display["ILI9341 display"]
-    board <-->|SPI touch signals| touch["Touchscreen controller"]
-    board -->|I2S audio| amplifier["MAX98357A amplifier"]
-    amplifier ---|Two speaker leads| speaker["Speaker"]
-```
+![Fındıq wiring overview with the ESP32-S3 UNO and its display, microphone, amplifier, speaker, and touch sensor](images/wiring-overview.svg)
+
+The drawing shows the signal groups for Fındıq's selected modules. Use the [GPIO worksheet](board-and-power.md#identify-the-board-and-plan-the-wiring) to record the header positions and GPIO numbers for your UNO revision before wiring.
 
 ## Assembly order
 
