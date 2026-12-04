@@ -129,15 +129,7 @@ A modular Python backend with FastAPI can host the device connection. The voice 
 
 ### Hardware
 
-| Role | Saba AI | Fındıq |
-| --- | --- | --- |
-| Board | ESP32-S3 SuperMini | ESP32-S3 UNO with an `ESP32-S3-WROOM` module marked `N16R8`. Nominal capacity is 16 MB of flash and 8 MB of PSRAM. |
-| Microphone | INMP441 digital microphone over I2S | MAX9814 analog microphone. Verify the ADC path and PCM conversion on the selected board. |
-| Display | Monochrome SSD1306 over I2C | 2.8-inch TJCTM24028 color display with an ILI9341 controller, a 240 × 320 resolution, and an SPI interface. |
-| Touch | TTP223 | TTP223 and the touch panel on the TJCTM24028 display. Verify both interfaces on the selected board. |
-| Audio output | MAX98357A I2S amplifier and built-in speaker | MAX98357A mono I2S amplifier for the built-in speaker. Bluetooth speaker playback was considered for the software prototype. |
-
-Confirm pin assignments and wiring on the selected Fındıq board and modules. Use the reference PCM format and device events for compatibility testing. [Saba hardware reference][saba-hardware]
+See the [hardware assembly guide](docs/hardware/README.md) for the parts list, GPIO worksheet, wiring tables, and bench test order.
 
 ### Connection and testing
 
@@ -184,27 +176,11 @@ ChatGPT Plus and standard OpenAI API usage are billed separately. If a cloud opt
 4. Select the board and parts, connect the display and touch sensor, and test playback, interruptions, and recovery on the device.
 5. Complete and test wake behavior, history, audio and facial controls, Wi-Fi setup, telemetry, and Android host tools. Then decide how the robot should run without the personal laptop.
 
-## Hardware decisions and open items
-
-- The first physical Fındıq has a built-in microphone and speaker. Transcription, language model inference, and synthesis run on the laptop. Standalone operation comes later.
-- The selected board is marked `ESP32-S3-WROOM` and `N16R8`. Confirm flash and PSRAM capacities during bring-up. Verify the ADC, display, and I2S GPIO assignments against the board documentation or hardware tests. [N16R8 specifications](https://documentation.espressif.com/api/resource/doc/file/3yD6w5Y5/FILE/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf#page=3)
-- Wake-word detection should accept both the Persian pronunciation and the project-name pronunciation.
-- Choose the default Persian voice after listening to the candidates. Compare the clarity of names and numbers, and measure time to playback. [Saba voice settings][saba-voice]
-- Use the MAX98357A mono I2S amplifier for the built-in speaker. The datasheet lists 3.2 W at 5 V into a 4 Ω load at 10% THD+N. [Analog Devices datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/MAX98357A-MAX98357B.pdf#page=5)
-
-### Display
-
-- The TJCTM24028 module exposes `SCK`, `SDI(MOSI)`, `SDO(MISO)`, `CS`, `DC`, and `RESET` for the display. Record the ESP32-S3 UNO pin mapping when designing the wiring. [ILI9341 SPI wiring reference](https://learn.adafruit.com/user-space-spi-tft-python-library-ili9341-2-8/wiring)
-- The `T_*` and `SD_*` pins are for the module's separate touch interface and SD card. Confirm the touch controller and calibrate touch coordinates for the chosen display orientation during bring-up.
-- Design the eyes and Persian text layout for the TFT resolution. Test the reference 128 × 64 monochrome bitmap on the TFT for compatibility. Full-resolution color images would need a separate protocol decision. [Saba display protocol][saba-display]
-
-### Speaker
-
-Record the built-in speaker model, impedance, and power rating after checking its label. The Saba reference circuit specifies a 4 Ω, 3 W speaker. [Saba speaker circuit][saba-speaker]
-
 ## First milestone
 
 Get a multi-turn Persian conversation working with the laptop microphone and speaker. After verifying offline operation and measuring latency and speech quality, connect the same host to the physical robot over RDP. Finalize the board pinout, built-in speaker, and speech synthesis model during implementation and testing. Evaluate an alternate host and standalone operation after testing the physical version.
+
+Choose the default Persian voice after listening to the candidates. Compare the clarity of names and numbers, and measure time to playback. [Saba voice settings][saba-voice]
 
 ## License
 
@@ -219,5 +195,3 @@ Fındıq's code is released under the [MIT License](LICENSE). Dependencies and s
 [saba-features]: https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/README.md#-key-features
 [saba-touch]: https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/server/ai/assistant.py#L411
 [saba-voice]: https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/server/config.py#L197
-[saba-display]: https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/PROTOCOL.md#3-display-subsystem--full-screen-text-mode
-[saba-speaker]: https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/HARDWARE.md#43-audio-amplifier-interface-max98357a-i2s1-tx

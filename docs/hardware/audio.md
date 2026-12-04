@@ -1,0 +1,29 @@
+# Microphone and speaker wiring
+
+[Hardware assembly](README.md) · [Board and power](board-and-power.md)
+
+## MAX9814 analog microphone
+
+| Breakout pin | Connect to |
+| --- | --- |
+| `VDD` / `VCC` | The 3.3 V rail after confirming the breakout's supply range |
+| `GND` | Common ground |
+| `OUT` | The ADC1 GPIO recorded in the pin map |
+
+Start with the breakout's factory gain and attack/release settings. Keep the analog lead short and away from the amplifier's speaker leads. With the speaker quiet, check the idle DC bias, then inspect the signal during speech. The ADC input range and attenuation must accommodate the measured peaks without clipping. A breakout built like Adafruit's MAX9814 board has an output centered around 1.25 V and can swing about 2 V peak to peak. Verify the behavior of the breakout in hand. [Analog Devices MAX9814 datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/MAX9814.pdf) · [Adafruit MAX9814 breakout specifications](https://learn.adafruit.com/adafruit-agc-electret-microphone-amplifier-max9814)
+
+For the capture check, inspect ADC samples in quiet and while speaking. Center the captured signal by removing the DC offset and verify that the resulting audio is intelligible. The robot's integration target is 16 kHz mono signed 16-bit little-endian PCM. Repeat the check with Wi-Fi active. [Espressif ADC continuous mode](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/adc_continuous.html)
+
+## MAX98357A amplifier and speaker
+
+Confirm the `MAX98357A` marking for standard I²S. Record the speaker model, impedance, and power rating from its label and verify that the speaker suits the chosen amplifier supply and expected output. Saba's reference circuit uses a 4 Ω, 3 W speaker. The MAX98357A datasheet lists 3.2 W into 4 Ω at 5 V and 10% THD+N. Keep playback within the actual speaker's rating. [Analog Devices MAX98357A datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/MAX98357A-MAX98357B.pdf#page=5) · [Saba speaker circuit](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/HARDWARE.md#43-audio-amplifier-interface-max98357a-i2s1-tx)
+
+| Breakout pin | Connect to |
+| --- | --- |
+| `VIN`, `GND` | The verified regulated amplifier supply and common ground |
+| `BCLK` / `BCK` | ESP32-S3 I²S bit clock |
+| `LRC` / `LRCLK` / `WS` | ESP32-S3 I²S word select |
+| `DIN` | ESP32-S3 I²S data out |
+| `SPK+`, `SPK-` | The two speaker leads, one per output. The speaker connects across the output pair. |
+
+Check the breakout's `SD` or `MODE` and `GAIN` defaults before changing them. Play a short test tone at low volume and confirm that the selected I²S channel reaches the speaker. If the speaker is silent, check power, shutdown mode, the selected channel, and the three I²S signals. Repeat with the display on and Wi-Fi active, then check in the robot software that playback stays out of the conversation input.
