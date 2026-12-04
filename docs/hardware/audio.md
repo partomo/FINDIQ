@@ -8,14 +8,14 @@
 flowchart LR
     rail["Verified 3.3 V rail"] -->|VDD / VCC| microphone["MAX9814 breakout"]
     ground["Common GND"] ---|GND| microphone
-    microphone -->|OUT| adc["ESP32-S3 ADC1 input"]
+    microphone -->|OUT| adc["UNO IO4 / GPIO4 · ADC1"]
 ```
 
 | Breakout pin | Connect to |
 | --- | --- |
 | `VDD` / `VCC` | The 3.3 V rail after confirming the breakout's supply range |
 | `GND` | Common ground |
-| `OUT` | The ADC1 GPIO recorded in the pin map |
+| `OUT` | `IO4` (GPIO4, ADC1_CH3) |
 
 Start with the breakout's factory gain and attack/release settings. Keep the analog lead short and away from the amplifier's speaker leads. With the speaker quiet, check the idle DC bias, then inspect the signal during speech. The ADC input range and attenuation must accommodate the measured peaks without clipping. A breakout built like Adafruit's MAX9814 board has an output centered around 1.25 V and can swing about 2 V peak to peak. Verify the behavior of the breakout in hand. [Analog Devices MAX9814 datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/MAX9814.pdf) · [Adafruit MAX9814 breakout specifications](https://learn.adafruit.com/adafruit-agc-electret-microphone-amplifier-max9814)
 
@@ -27,7 +27,9 @@ Confirm the `MAX98357A` marking for standard I²S. Record the speaker model, imp
 
 ```mermaid
 flowchart LR
-    board["ESP32-S3 I2S output"] -->|BCLK, LRCLK, DIN| amplifier["MAX98357A breakout"]
+    board["ESP32-S3 UNO"] -->|IO14 to BCLK| amplifier["MAX98357A breakout"]
+    board -->|IO17 to LRCLK| amplifier
+    board -->|IO18 to DIN| amplifier
     supply["Verified amplifier supply"] -->|VIN| amplifier
     ground["Common GND"] ---|GND| amplifier
     amplifier ---|SPK+| speaker["Speaker"]
@@ -37,9 +39,9 @@ flowchart LR
 | Breakout pin | Connect to |
 | --- | --- |
 | `VIN`, `GND` | The verified regulated amplifier supply and common ground |
-| `BCLK` / `BCK` | ESP32-S3 I²S bit clock |
-| `LRC` / `LRCLK` / `WS` | ESP32-S3 I²S word select |
-| `DIN` | ESP32-S3 I²S data out |
+| `BCLK` / `BCK` | `IO14` (GPIO14, I²S bit clock) |
+| `LRC` / `LRCLK` / `WS` | `IO17` (GPIO17, I²S word select) |
+| `DIN` | `IO18` (GPIO18, I²S data out from the UNO) |
 | `SPK+`, `SPK-` | The two speaker leads, one per output. The speaker connects across the output pair. |
 
 Check the breakout's `SD` or `MODE` and `GAIN` defaults before changing them. Play a short test tone at low volume and confirm that the selected I²S channel reaches the speaker. If the speaker is silent, check power, shutdown mode, the selected channel, and the three I²S signals. Repeat with the display on and Wi-Fi active, then check in the robot software that playback stays out of the conversation input.

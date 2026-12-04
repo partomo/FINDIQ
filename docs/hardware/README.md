@@ -8,7 +8,7 @@ Bring up the first physical Fındıq on the bench before mounting it in an enclo
 | --- | --- | --- |
 | Board | ESP32-S3 SuperMini | ESP32-S3 UNO with an `ESP32-S3-WROOM` module marked `N16R8`. Nominal capacity is 16 MB of flash and 8 MB of PSRAM. |
 | Microphone | INMP441 digital microphone over I²S | MAX9814 analog microphone breakout. |
-| Display | Monochrome SSD1306 over I²C | 2.8-inch TJCTM24028 color display with an ILI9341 controller, a 240 × 320 resolution, and an SPI interface. |
+| Display | Monochrome SSD1306 over I²C | 2.8-inch TJCTM24028 V1.1 color display with an ILI9341 controller, a 240 × 320 resolution, and an SPI interface. |
 | Touch | TTP223 | One TTP223 sensor and the touch panel on the TJCTM24028 display. |
 | Audio output | MAX98357A I²S amplifier and built-in speaker | MAX98357A mono I²S amplifier and a built-in speaker with a known impedance and power rating. |
 
@@ -18,7 +18,7 @@ Have a USB data cable, a multimeter, and jumper wires on the bench. Use a regula
 
 ![Fındıq wiring overview with the ESP32-S3 UNO and its display, microphone, amplifier, speaker, and touch sensor](images/wiring-overview.svg)
 
-The drawing shows the signal groups for Fındıq's selected modules. Use the [GPIO worksheet](board-and-power.md#identify-the-board-and-plan-the-wiring) to record the header positions and GPIO numbers for your UNO revision before wiring.
+The drawing shows the UNO with USB at the top and the TFT V1.1 from the back, matching the supplied photos. Check the [UNO GPIO assignments](board-and-power.md#identify-the-board-and-plan-the-wiring) and the [TFT header order](display-and-touch.md#tft-v11-header) against the printed labels before wiring.
 
 ## Assembly order
 
@@ -28,7 +28,7 @@ The drawing shows the signal groups for Fındıq's selected modules. Use the [GP
 4. With all modules connected, check that the board boots reliably and stays connected to Wi-Fi while the display updates and the speaker plays. Check the microphone again with Wi-Fi and the display active.
 5. After the host and device software are available, verify a spoken turn, a touch cancellation, and recovery after disconnecting and reconnecting the host. See the [physical robot integration plan](../../README.md#physical-robot-integration).
 
-Use the wiring tables to match each peripheral signal to a verified header pin on your board revision. Keep a copy of the completed pin map with the bench results. The GPIO assignments, display and touch revisions, and speaker rating need to be confirmed on the physical parts.
+Use the wiring tables at the bench and record any changes to the GPIO assignments with the test results. Confirm the GPIO assignments, display and touch revisions, and speaker rating on the physical parts.
 
 ## Mount the tested assembly
 

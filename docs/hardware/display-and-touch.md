@@ -2,32 +2,42 @@
 
 [Hardware assembly](README.md) · [Board and power](board-and-power.md)
 
+## TFT V1.1 header
+
+With the back of the module facing you and the microSD socket at the bottom, read the 14-pin header down the left edge from `T_IRQ` to `VCC`. This is the orientation in the supplied photo. The order also matches the TJCTM24028-SPI V1.1 schematic in ST's application note. [ST AN5595, Figure 14](https://www.st.com.cn/resource/en/application_note/an5595-spc58xexspc58xgx-multimedia-card-via-spi-interface-stmicroelectronics.pdf#page=13)
+
+| Label on LCD board | Connect to |
+| --- | --- |
+| `T_IRQ` | `IO6` (GPIO6), optional when using touch interrupts |
+| `T_DO` | `IO13` (GPIO13, SPI data into the UNO) |
+| `T_DIN` | `IO11` (GPIO11, shared SPI data out) |
+| `T_CS` | `IO8` (GPIO8, touchscreen chip-select) |
+| `T_CLK` | `IO12` (GPIO12, shared SPI clock) |
+| `SDO(MISO)` | `IO13` (GPIO13), optional for display readback after the shared-line check below |
+| `LED` | The breakout's documented backlight supply or control |
+| `SCK` | `IO12` (GPIO12, shared SPI clock) |
+| `SDI(MOSI)` | `IO11` (GPIO11, shared SPI data out) |
+| `DC` | `IO21` (GPIO21, data/command) |
+| `RESET` | `IO9` (GPIO9, display reset) |
+| `CS` | `IO10` (GPIO10, display chip-select) |
+| `GND` | Common ground |
+| `VCC` | The breakout's documented supply |
+
+The separate pads on the right are `SD_SCK`, `SD_MISO`, `SD_MOSI`, and `SD_CS` from top to bottom. Leave them open for this assembly.
+
 ## ILI9341 display
 
-Match the labels below to the TJCTM24028 module in hand. Confirm its `VCC` and `LED` supply requirements from the breakout documentation or schematic. The controller datasheet describes the SPI interface. The breakout determines how its regulator, logic pins, and backlight are wired. [Ilitek ILI9341 datasheet](https://www.codevision.be/download/datasheets/ILI9341.pdf#page=63)
-
-The `T_*` header pins lead to the touch controller. The `SD_*` pins are for the SD card and can stay disconnected for this assembly.
+Check the state of the `J1` solder jumper shown in the photo and confirm the breakout's `VCC` and `LED` requirements before powering it. The controller datasheet covers the SPI interface. Use the breakout's documentation for its regulator and backlight wiring. [Ilitek ILI9341 datasheet](https://www.codevision.be/download/datasheets/ILI9341.pdf#page=63)
 
 ```mermaid
 flowchart LR
-    board["ESP32-S3 UNO"] -->|SCK, SDI / MOSI| display["ILI9341 display"]
-    board -->|CS, DC, RESET| display
-    display -.->|Optional SDO / MISO| board
+    board["ESP32-S3 UNO"] -->|IO12 to SCK, IO11 to SDI| display["ILI9341 display"]
+    board -->|IO10 to CS, IO21 to DC, IO9 to RESET| display
+    display -.->|Optional SDO to IO13| board
     supply["Verified display supply"] -->|VCC| display
     backlight["Backlight supply or driver"] -->|LED| display
     ground["Common GND"] ---|GND| display
 ```
-
-| Module pin | Connect to |
-| --- | --- |
-| `VCC`, `GND` | The documented breakout supply and common ground |
-| `SCK` | ESP32-S3 SPI clock |
-| `SDI` / `MOSI` | ESP32-S3 SPI data out |
-| `SDO` / `MISO` | ESP32-S3 SPI data in if the display driver needs reads |
-| `CS` | A dedicated display chip-select output |
-| `DC` | A display data/command output |
-| `RESET` / `RST` | A display reset output |
-| `LED` | The breakout's documented backlight supply or control |
 
 Check the backlight and show solid red, green, and blue screens plus a border. Verify color order, orientation, and the full 240 × 320 display area before adding touch.
 
@@ -37,20 +47,12 @@ Identify the touch controller from its marking. Use the following SPI wiring whe
 
 ```mermaid
 flowchart LR
-    board["ESP32-S3 UNO"] -->|T_CLK, T_DIN, T_CS| touch["Touchscreen controller"]
-    touch -->|T_DO| board
-    touch -.->|Optional T_IRQ| board
+    board["ESP32-S3 UNO"] -->|IO12 to T_CLK, IO11 to T_DIN, IO8 to T_CS| touch["Touchscreen controller"]
+    touch -->|T_DO to IO13| board
+    touch -.->|Optional T_IRQ to IO6| board
 ```
 
-| Module pin | Connect to |
-| --- | --- |
-| `T_CLK` | Touch SPI clock |
-| `T_DIN` | Touch SPI data out from the ESP32-S3 |
-| `T_DO` | Touch SPI data in to the ESP32-S3 |
-| `T_CS` | A dedicated touch chip-select output |
-| `T_IRQ` | A digital input if the driver uses a touch interrupt |
-
-The display and touch controller can share SPI clock and data lines if their bus settings are handled per device. Give each its own chip-select and keep it inactive while communicating with the other device. When sharing the data-in line, verify that each module releases its output when deselected. A write-only display can leave its `SDO` pin disconnected.
+The display and touch controller share the SPI clock and data-out lines, with separate chip-selects and bus settings for each device. Start with `T_DO` as the only peripheral output on GPIO13. Connect TFT `SDO` to GPIO13 for display readback only after verifying that both outputs release the line when their corresponding device is deselected.
 
 Set the display rotation before calibrating. Record raw touch coordinates at the four corners and the center. Check that the mapped coordinates match the drawn targets, including the on-screen start control.
 
@@ -62,7 +64,7 @@ When checking host compatibility, test the reference 128 × 64 monochrome bitmap
 flowchart LR
     rail["Verified 3.3 V rail"] -->|VCC| sensor["TTP223 breakout"]
     ground["Common GND"] ---|GND| sensor
-    sensor -->|OUT| input["ESP32-S3 digital input"]
+    sensor -->|OUT| input["UNO IO7 / GPIO7"]
 ```
 
-Connect `VCC` to the verified 3.3 V rail, `GND` to common ground, and `OUT` to a digital input. Use direct output mode so the signal follows the finger throughout a press. Check the module's polarity and jumper settings, then measure or log the output at rest, during a tap, while held, and after release. Test again with the sensor mounted behind its intended enclosure surface. [Tontek TTP223 specifications](https://www.tontek.com.tw/product/product2?idx=243&lang=en)
+Connect `VCC` to the verified 3.3 V rail, `GND` to common ground, and `OUT` to `IO7` (GPIO7). Use direct output mode so the signal follows the finger throughout a press. Check the module's polarity and jumper settings, then measure or log the output at rest, during a tap, while held, and after release. Test again with the sensor mounted behind its intended enclosure surface. [Tontek TTP223 specifications](https://www.tontek.com.tw/product/product2?idx=243&lang=en)

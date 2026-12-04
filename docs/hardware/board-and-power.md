@@ -5,17 +5,26 @@
 ## Identify the board and plan the wiring
 
 1. Read the revision on the UNO board and the marking on the metal module. On the ESP32-S3-WROOM-1, `N16R8` denotes 16 MB of flash and 8 MB of PSRAM. The marking identifies the module. Use the UNO board's own schematic or pinout to identify its headers. [Espressif ESP32-S3-WROOM-1 datasheet](https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf#page=3)
-2. Match each header label to a GPIO number. If documentation is unavailable for your revision, verify ambiguous connections against module pads with a continuity meter while the board is unpowered.
-3. Use a free ADC1 GPIO for the microphone. ESP32-S3 ADC1 uses GPIO1–GPIO10. Reserve the strapping pins GPIO0, GPIO3, GPIO45, and GPIO46. Reserve the memory interface GPIO26–GPIO37 on this octal-PSRAM build. Keep GPIO19 and GPIO20 available when using native USB. Check for additional assignments on the carrier board, such as a serial console or an onboard LED. [Espressif GPIO reference](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/gpio.html)
-4. Record the board revision and fill in the assignments before wiring the modules. Enter the header label alongside the GPIO so the same map is usable for wiring and firmware configuration.
+2. Orient the board with USB at the top, as shown in the [wiring drawing](README.md#connection-overview). Read the `IO` labels on the outer headers. If a label is ambiguous, verify the connection with a continuity meter while the board is unpowered.
+3. Use GPIO4, an ADC1 channel, for the microphone. Leave GPIO0, GPIO3, GPIO45, and GPIO46 available for strapping and GPIO26–GPIO37 for flash and octal PSRAM. The map also leaves GPIO19 and GPIO20 available for native USB. [Espressif GPIO reference](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/gpio.html)
 
-| Peripheral | Signals to assign | Header label and GPIO |
+The assignments below use labels visible in the supplied board views. Verify the wiring and signals during bench bring-up.
+
+| Peripheral | Signal | UNO header label and GPIO |
 | --- | --- | --- |
-| MAX9814 | `OUT` to an ADC1 input | |
-| MAX98357A | I²S `BCLK`, `LRCLK`, and data out from the ESP32-S3 | |
-| TFT | SPI `SCK`, `MOSI`, optional `MISO`, `CS`, `DC`, and `RESET` | |
-| Touchscreen controller | SPI `T_CLK`, `T_DIN`, `T_DO`, `T_CS`, and optional `T_IRQ` | |
-| TTP223 | Digital `OUT` | |
+| MAX9814 | `OUT` | `IO4` (GPIO4, ADC1_CH3) |
+| TTP223 | `OUT` | `IO7` (GPIO7) |
+| TFT and touchscreen | `SCK` / `T_CLK` | `IO12` (GPIO12) |
+| TFT and touchscreen | `SDI` / `T_DIN` | `IO11` (GPIO11) |
+| Touchscreen and optional TFT readback | `T_DO` / optional `SDO` | `IO13` (GPIO13) |
+| TFT | `CS` | `IO10` (GPIO10) |
+| TFT | `DC` | `IO21` (GPIO21) |
+| TFT | `RESET` / `RST` | `IO9` (GPIO9) |
+| Touchscreen | `T_CS` | `IO8` (GPIO8) |
+| Touchscreen | `T_IRQ` (optional) | `IO6` (GPIO6) |
+| MAX98357A | `BCLK` / `BCK` | `IO14` (GPIO14) |
+| MAX98357A | `LRC` / `LRCLK` / `WS` | `IO17` (GPIO17) |
+| MAX98357A | `DIN` | `IO18` (GPIO18) |
 
 ## Check power before installing modules
 

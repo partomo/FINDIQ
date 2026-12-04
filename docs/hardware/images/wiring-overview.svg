@@ -1,138 +1,234 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1040" viewBox="0 0 1200 1040" role="img" aria-labelledby="title description">
-  <title id="title">Fındıq robot wiring overview</title>
-  <desc id="description">An ESP32-S3 UNO in the center connects over SPI to the TJCTM24028 display and touch controller, to a MAX9814 microphone over ADC1, to a TTP223 over a digital input, and to a MAX98357A amplifier over I2S. The amplifier connects to the speaker with two leads. Header positions are schematic.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1060" viewBox="0 0 1440 1060" role="img" aria-labelledby="title description">
+  <title id="title">Fındıq wiring on the ESP32-S3 UNO headers</title>
+  <desc id="description">The UNO is shown with USB at the top, beside the V1.1 TFT viewed from the back with its microSD socket at the bottom. The diagram labels the pictured headers and shows the selected GPIOs for Fındıq's display, touch, microphone and amplifier.</desc>
   <style>
     text { font-family: system-ui, sans-serif; fill: #f2f6fb; }
-    .title { font-size: 39px; font-weight: 750; }
-    .part { font-size: 25px; font-weight: 720; }
-    .note { font-size: 19px; fill: #b7c9da; }
-    .label { font-size: 19px; font-weight: 660; }
-    .pin { font-size: 17px; font-weight: 630; }
+    .title { font-size: 41px; font-weight: 750; }
+    .part { font-size: 27px; font-weight: 720; }
+    .note { font-size: 20px; fill: #bfd0e1; }
+    .label { font-size: 20px; font-weight: 670; }
+    .pin { font-size: 18px; font-weight: 620; }
+    .header { font-family: ui-monospace, Consolas, monospace; font-size: 18px; font-weight: 700; fill: #ede5f8; }
     .wire { fill: none; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
     .display { stroke: #54d9f3; }
-    .panel { stroke: #82a7ff; }
+    .touch { stroke: #8cafff; }
+    .shared { stroke: #77dfcb; }
+    .casing { stroke: #141b25; stroke-width: 8; }
     .mic { stroke: #f3bb68; }
-    .amp { stroke: #c29afb; }
+    .amp { stroke: #c99dff; }
     .sensor { stroke: #71e3ae; }
     .speaker { stroke: #b8c5d6; }
-    .display-text { fill: #7de6f8; }
-    .panel-text { fill: #a7beff; }
+    .power { stroke: #ff9a8b; }
+    .ground { stroke: #a9bdcf; }
+    .display-text { fill: #81eaff; }
+    .touch-text { fill: #b2c7ff; }
+    .shared-text { fill: #a4eadb; }
     .mic-text { fill: #ffd293; }
-    .amp-text { fill: #dbc3ff; }
+    .amp-text { fill: #dec7ff; }
     .sensor-text { fill: #a5f2ce; }
+    .power-text { fill: #ffb6a4; }
   </style>
+  <defs>
+    <circle id="pin" r="6" fill="#d2bb7b" stroke="#1b1524" stroke-width="2"/>
+    <circle id="displayPin" r="7" fill="#54d9f3" stroke="#172332" stroke-width="2"/>
+    <circle id="touchPin" r="7" fill="#8cafff" stroke="#172332" stroke-width="2"/>
+    <circle id="sharedPin" r="7" fill="#77dfcb" stroke="#172332" stroke-width="2"/>
+    <circle id="micPin" r="7" fill="#f3bb68" stroke="#172332" stroke-width="2"/>
+    <circle id="ampPin" r="7" fill="#c99dff" stroke="#172332" stroke-width="2"/>
+    <circle id="sensorPin" r="7" fill="#71e3ae" stroke="#172332" stroke-width="2"/>
+    <circle id="powerPin" r="7" fill="#ff9a8b" stroke="#172332" stroke-width="2"/>
+    <circle id="groundPin" r="7" fill="#a9bdcf" stroke="#172332" stroke-width="2"/>
+    <path id="lcdReset" d="M860 225H900V435H1040"/>
+    <path id="touchCS" d="M860 254H922V295H1040"/>
+    <path id="spiClock" d="M860 341H945 M945 315V375 M945 315H1040 M945 375H1040"/>
+    <path id="touchDataOut" d="M860 370H967V255H1040"/>
+    <path id="spiDataOut" d="M860 399H990V275H1040 M990 395H1040"/>
+    <path id="lcdCS" d="M860 428H1013V455H1040"/>
+    <path id="lcdDC" d="M860 486H924V415H1040"/>
+  </defs>
 
-  <rect x="1" y="1" width="1198" height="1038" rx="27" fill="#141b25" stroke="#394a60" stroke-width="2"/>
-  <text x="36" y="63" class="title">Fındıq wiring overview</text>
-  <text x="37" y="96" class="note">ESP32-S3 UNO with the selected display, audio, and touch modules</text>
-  <path d="M36 119 H1164" stroke="#34465b" stroke-width="2"/>
+  <rect x="1" y="1" width="1438" height="1058" rx="26" fill="#141b25" stroke="#384960" stroke-width="2"/>
+  <text x="40" y="64" class="title">Fındıq wiring overview</text>
+  <text x="40" y="96" class="note">ESP32-S3 UNO N16R8 · Header order shown with USB at the top</text>
+  <path d="M40 118H1400" stroke="#394a60" stroke-width="2"/>
 
-  <path class="wire display" d="M342 270 H380 V286 H445"/>
-  <path class="wire panel" d="M342 425 H400 V368 H445"/>
-  <path class="wire mic" d="M755 313 H808 V304 H860"/>
-  <path class="wire amp" d="M342 676 H388 V652 H445"/>
-  <path class="wire sensor" d="M755 636 H812 V643 H860"/>
-  <path class="wire speaker" d="M78 805 V854 M105 805 V854"/>
-
-  <g role="group" aria-label="TJCTM24028 display module">
-    <rect x="36" y="150" width="306" height="356" rx="19" fill="#1e3043" stroke="#65839c" stroke-width="2"/>
-    <text x="57" y="189" class="part">TJCTM24028</text>
-    <text x="57" y="216" class="note">2.8″ ILI9341 TFT + touch</text>
-    <rect x="57" y="237" width="264" height="99" rx="11" fill="#0b1621" stroke="#4d7b8d" stroke-width="2"/>
-    <rect x="113" y="260" width="43" height="49" rx="13" fill="#65dced"/>
-    <rect x="221" y="260" width="43" height="49" rx="13" fill="#65dced"/>
-    <circle cx="342" cy="270" r="6" fill="#54d9f3" stroke="#141b25" stroke-width="2"/>
-    <text x="57" y="365" class="label display-text">Display SPI</text>
-    <text x="57" y="390" class="pin">SCK · SDI/MOSI · SDO/MISO*</text>
-    <text x="57" y="414" class="pin">CS · DC · RESET</text>
-    <circle cx="342" cy="425" r="6" fill="#82a7ff" stroke="#141b25" stroke-width="2"/>
-    <text x="57" y="446" class="label panel-text">Touch SPI</text>
-    <text x="57" y="471" class="pin">T_CLK · T_DIN · T_DO</text>
-    <text x="57" y="494" class="pin">T_CS · T_IRQ*</text>
+  <g aria-label="Wires between the outer headers and the modules">
+    <path d="M360 312H490" class="wire power"/>
+    <path d="M360 370H490" class="wire ground"/>
+    <path d="M360 622H490" class="wire sensor"/>
+    <path d="M360 792H420V709H490" class="wire mic"/>
+    <use href="#lcdReset" class="wire casing"/><use href="#lcdReset" class="wire display"/>
+    <use href="#touchCS" class="wire casing"/><use href="#touchCS" class="wire touch"/>
+    <use href="#spiClock" class="wire casing"/><use href="#spiClock" class="wire shared"/>
+    <use href="#touchDataOut" class="wire casing"/><use href="#touchDataOut" class="wire touch"/>
+    <use href="#spiDataOut" class="wire casing"/><use href="#spiDataOut" class="wire shared"/>
+    <use href="#lcdCS" class="wire casing"/><use href="#lcdCS" class="wire display"/>
+    <use href="#lcdDC" class="wire casing"/><use href="#lcdDC" class="wire display"/>
+    <circle cx="945" cy="341" r="4" fill="#77dfcb"/>
+    <circle cx="990" cy="395" r="4" fill="#77dfcb"/>
+    <path d="M860 541H950V633H1040 M860 657H1040 M860 686H1040" class="wire amp"/>
+    <path d="M1078 817V883 M1110 817V883" class="wire speaker"/>
   </g>
 
-  <g role="group" aria-label="ESP32-S3 UNO">
-    <path d="M475 163 H705 L755 208 V793 Q755 821 727 821 H473 Q445 821 445 793 V193 Q445 163 475 163Z"
-          fill="#203d36" stroke="#75a190" stroke-width="3"/>
-    <circle cx="470" cy="189" r="6" fill="#141b25" stroke="#75a190" stroke-width="2"/>
-    <circle cx="730" cy="793" r="6" fill="#141b25" stroke="#75a190" stroke-width="2"/>
-    <circle cx="470" cy="793" r="6" fill="#141b25" stroke="#75a190" stroke-width="2"/>
-    <text x="600" y="223" text-anchor="middle" class="part">ESP32-S3 UNO</text>
-    <text x="600" y="251" text-anchor="middle" class="note">ESP32-S3-WROOM · N16R8</text>
-    <rect x="559" y="424" width="82" height="80" rx="10" fill="#d9e3ed" stroke="#9bb0c0" stroke-width="2"/>
-    <rect x="576" y="443" width="48" height="33" rx="5" fill="#334857"/>
-    <path d="M585 493 H615 M534 440 H549 M534 454 H549 M534 468 H549 M534 482 H549 M651 440 H666 M651 454 H666 M651 468 H666 M651 482 H666"
-          stroke="#cbb678" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="445" cy="286" r="7" fill="#54d9f3" stroke="#141b25" stroke-width="2"/>
-    <text x="469" y="292" class="pin display-text">LCD SPI</text>
-    <circle cx="445" cy="368" r="7" fill="#82a7ff" stroke="#141b25" stroke-width="2"/>
-    <text x="469" y="374" class="pin panel-text">Touch SPI</text>
-    <circle cx="755" cy="313" r="7" fill="#f3bb68" stroke="#141b25" stroke-width="2"/>
-    <text x="732" y="319" text-anchor="end" class="pin mic-text">ADC1</text>
-    <circle cx="445" cy="652" r="7" fill="#c29afb" stroke="#141b25" stroke-width="2"/>
-    <text x="469" y="658" class="pin amp-text">I²S TX</text>
-    <circle cx="755" cy="636" r="7" fill="#71e3ae" stroke="#141b25" stroke-width="2"/>
-    <text x="732" y="642" text-anchor="end" class="pin sensor-text">Digital input</text>
-    <rect x="486" y="712" width="228" height="58" rx="10" fill="#172f2a" stroke="#426859" stroke-width="2"/>
-    <text x="600" y="737" text-anchor="middle" class="pin">Schematic header positions</text>
-    <text x="600" y="758" text-anchor="middle" class="pin">Confirm GPIOs on the UNO</text>
+  <g aria-label="UNO board with the supplied outer header positions">
+    <path d="M512 164H818L860 204V778L832 809H512Q490 809 490 787V186Q490 164 512 164Z" fill="#483759" stroke="#9c7bab" stroke-width="2"/>
+    <rect x="545" y="141" width="53" height="42" rx="8" fill="#22252e" stroke="#827c8e" stroke-width="2"/>
+    <text x="571" y="169" text-anchor="middle" class="pin">DC</text>
+    <rect x="725" y="141" width="60" height="42" rx="8" fill="#546275" stroke="#b7c8d7" stroke-width="2"/>
+    <text x="755" y="169" text-anchor="middle" class="pin">USB</text>
+    <text x="675" y="248" text-anchor="middle" class="part">ESP32-S3 UNO</text>
+    <text x="675" y="279" text-anchor="middle" class="note">N16R8</text>
+
+    <rect x="480" y="208" width="20" height="237" rx="7" fill="#22192e"/>
+    <rect x="480" y="547" width="20" height="179" rx="7" fill="#22192e"/>
+    <rect x="850" y="208" width="20" height="294" rx="7" fill="#22192e"/>
+    <rect x="850" y="524" width="20" height="237" rx="7" fill="#22192e"/>
+    <g class="header">
+      <text x="510" y="231">IO0</text><use href="#pin" x="490" y="225"/>
+      <text x="510" y="260">5V</text><use href="#pin" x="490" y="254"/>
+      <text x="510" y="289">RST</text><use href="#pin" x="490" y="283"/>
+      <text x="510" y="318" class="power-text">3V3</text><use href="#powerPin" x="490" y="312"/>
+      <text x="510" y="347">5V</text><use href="#pin" x="490" y="341"/>
+      <text x="510" y="376">GND</text><use href="#groundPin" x="490" y="370"/>
+      <text x="510" y="405">GND</text><use href="#pin" x="490" y="399"/>
+      <text x="510" y="434">VIN</text><use href="#pin" x="490" y="428"/>
+      <text x="510" y="570">IO2</text><use href="#pin" x="490" y="564"/>
+      <text x="510" y="599">IO1</text><use href="#pin" x="490" y="593"/>
+      <text x="510" y="628" class="sensor-text">IO7</text><use href="#sensorPin" x="490" y="622"/>
+      <text x="510" y="657" class="touch-text">IO6*</text><use href="#touchPin" x="490" y="651"/>
+      <text x="510" y="686">IO5</text><use href="#pin" x="490" y="680"/>
+      <text x="510" y="715" class="mic-text">IO4</text><use href="#micPin" x="490" y="709"/>
+    </g>
+    <g class="header" text-anchor="end">
+      <text x="839" y="231" class="display-text">IO9</text><use href="#displayPin" x="860" y="225"/>
+      <text x="839" y="260" class="touch-text">IO8</text><use href="#touchPin" x="860" y="254"/>
+      <text x="839" y="289">RST</text><use href="#pin" x="860" y="283"/>
+      <text x="839" y="318">GND</text><use href="#pin" x="860" y="312"/>
+      <text x="839" y="347" class="shared-text">IO12</text><use href="#sharedPin" x="860" y="341"/>
+      <text x="839" y="376" class="touch-text">IO13</text><use href="#touchPin" x="860" y="370"/>
+      <text x="839" y="405" class="shared-text">IO11</text><use href="#sharedPin" x="860" y="399"/>
+      <text x="839" y="434" class="display-text">IO10</text><use href="#displayPin" x="860" y="428"/>
+      <text x="839" y="463">IO46</text><use href="#pin" x="860" y="457"/>
+      <text x="839" y="492" class="display-text">IO21</text><use href="#displayPin" x="860" y="486"/>
+      <text x="839" y="547" class="amp-text">IO14</text><use href="#ampPin" x="860" y="541"/>
+      <text x="839" y="576">IO3</text><use href="#pin" x="860" y="570"/>
+      <text x="839" y="605">IO20</text><use href="#pin" x="860" y="599"/>
+      <text x="839" y="634">IO19</text><use href="#pin" x="860" y="628"/>
+      <text x="839" y="663" class="amp-text">IO17</text><use href="#ampPin" x="860" y="657"/>
+      <text x="839" y="692" class="amp-text">IO18</text><use href="#ampPin" x="860" y="686"/>
+      <text x="839" y="721">TXD</text><use href="#pin" x="860" y="715"/>
+      <text x="839" y="750">RXD</text><use href="#pin" x="860" y="744"/>
+    </g>
+
+    <rect x="621" y="548" width="111" height="142" rx="8" fill="#9ea5ae" stroke="#d4d7de" stroke-width="2"/>
+    <rect x="621" y="660" width="111" height="30" rx="5" fill="#26353b"/>
+    <text x="677" y="605" text-anchor="middle" style="fill:#141b25;font-size:18px;font-weight:720">ESP32-S3</text>
+    <text x="677" y="629" text-anchor="middle" style="fill:#141b25;font-size:17px">WROOM</text>
+    <path d="M634 674H644V683H652V674H660V683H668" fill="none" stroke="#d2bb7b" stroke-width="2"/>
   </g>
 
-  <g role="group" aria-label="MAX9814 analog microphone">
-    <rect x="860" y="150" width="304" height="263" rx="19" fill="#382c25" stroke="#997951" stroke-width="2"/>
-    <text x="881" y="189" class="part">MAX9814</text>
-    <text x="881" y="216" class="note">Analog microphone</text>
-    <rect x="881" y="233" width="262" height="103" rx="10" fill="#4a3728"/>
-    <circle cx="1010" cy="284" r="35" fill="#d5dde5" stroke="#8495a6" stroke-width="3"/>
-    <circle cx="1010" cy="284" r="10" fill="#343a43"/>
-    <circle cx="860" cy="304" r="6" fill="#f3bb68" stroke="#141b25" stroke-width="2"/>
-    <text x="881" y="365" class="label mic-text">OUT → ADC1 input</text>
-    <text x="881" y="391" class="pin">VDD/VCC · GND</text>
+  <g aria-label="Power and common ground">
+    <rect x="40" y="177" width="320" height="250" rx="18" fill="#273242" stroke="#677e97" stroke-width="2"/>
+    <text x="62" y="219" class="part">Power and ground</text>
+    <text x="62" y="251" class="note">Verify rails before wiring</text>
+    <use href="#powerPin" x="360" y="312"/>
+    <text x="62" y="306" class="label power-text">3V3 rail</text>
+    <text x="62" y="330" class="pin">MAX9814 and TTP223 VCC</text>
+    <use href="#groundPin" x="360" y="370"/>
+    <text x="62" y="376" class="label">Common GND</text>
+    <text x="62" y="403" class="pin">Join the module grounds.</text>
   </g>
 
-  <g role="group" aria-label="MAX98357A I2S amplifier">
-    <rect x="36" y="560" width="306" height="245" rx="19" fill="#2b2944" stroke="#8c75b1" stroke-width="2"/>
-    <text x="57" y="599" class="part">MAX98357A</text>
-    <text x="57" y="626" class="note">Mono I²S amplifier</text>
-    <rect x="57" y="642" width="264" height="62" rx="9" fill="#242239"/>
-    <rect x="74" y="654" width="61" height="38" rx="6" fill="#111823"/>
-    <rect x="234" y="653" width="68" height="40" rx="5" fill="#3c785d"/>
-    <circle cx="253" cy="672" r="6" fill="#cdd8dd"/>
-    <circle cx="280" cy="672" r="6" fill="#cdd8dd"/>
-    <circle cx="342" cy="676" r="6" fill="#c29afb" stroke="#141b25" stroke-width="2"/>
-    <text x="57" y="735" class="label amp-text">BCLK · LRCLK/WS · DIN</text>
-    <text x="57" y="765" class="pin">SPK+ · SPK− to speaker</text>
-    <circle cx="78" cy="805" r="5" fill="#b8c5d6"/>
-    <circle cx="105" cy="805" r="5" fill="#b8c5d6"/>
+  <g aria-label="TTP223 on IO7">
+    <rect x="40" y="481" width="320" height="172" rx="18" fill="#3c292e" stroke="#ae727b" stroke-width="2"/>
+    <text x="62" y="524" class="part">TTP223</text>
+    <text x="62" y="552" class="note">Capacitive touch sensor</text>
+    <circle cx="298" cy="588" r="29" fill="#994e4c" stroke="#e0b585" stroke-width="3"/>
+    <circle cx="298" cy="588" r="18" fill="none" stroke="#e0b585" stroke-width="2"/>
+    <text x="62" y="628" class="label sensor-text">OUT → IO7</text>
+    <use href="#sensorPin" x="360" y="622"/>
   </g>
 
-  <g role="group" aria-label="Built-in speaker">
-    <rect x="36" y="854" width="306" height="129" rx="19" fill="#273446" stroke="#75879b" stroke-width="2"/>
-    <circle cx="78" cy="854" r="5" fill="#b8c5d6"/>
-    <circle cx="105" cy="854" r="5" fill="#b8c5d6"/>
-    <circle cx="101" cy="919" r="41" fill="#4b5c70" stroke="#abb8ca" stroke-width="3"/>
-    <circle cx="101" cy="919" r="29" fill="#263346" stroke="#75879b" stroke-width="2"/>
-    <circle cx="101" cy="919" r="11" fill="#75879b"/>
-    <text x="159" y="913" class="part">Speaker</text>
-    <text x="159" y="941" class="pin">Check its rating</text>
+  <g aria-label="MAX9814 analog microphone on IO4">
+    <rect x="40" y="681" width="320" height="166" rx="18" fill="#382c25" stroke="#997951" stroke-width="2"/>
+    <text x="62" y="724" class="part">MAX9814</text>
+    <text x="62" y="751" class="note">Analog microphone</text>
+    <circle cx="298" cy="747" r="30" fill="#d5dde5" stroke="#879aab" stroke-width="3"/>
+    <circle cx="298" cy="747" r="8" fill="#343a43"/>
+    <text x="62" y="798" class="label mic-text">OUT → IO4 / ADC1</text>
+    <use href="#micPin" x="360" y="792"/>
   </g>
 
-  <g role="group" aria-label="TTP223 capacitive touch sensor">
-    <rect x="860" y="521" width="304" height="250" rx="19" fill="#3c292e" stroke="#ae727b" stroke-width="2"/>
-    <text x="881" y="560" class="part">TTP223</text>
-    <text x="881" y="587" class="note">Capacitive touch sensor</text>
-    <rect x="954" y="599" width="115" height="92" rx="10" fill="#914747" stroke="#d58a77" stroke-width="2"/>
-    <circle cx="1011" cy="644" r="32" fill="#ae6051" stroke="#ffd99e" stroke-width="3"/>
-    <text x="1011" y="650" text-anchor="middle" class="pin">TOUCH</text>
-    <circle cx="860" cy="643" r="6" fill="#71e3ae" stroke="#141b25" stroke-width="2"/>
-    <text x="881" y="725" class="label sensor-text">OUT → digital input</text>
-    <text x="881" y="750" class="pin">VCC · GND</text>
+  <g aria-label="TJCTM24028 V1.1 rear header in photo order">
+    <rect x="1040" y="155" width="360" height="380" rx="18" fill="#472a35" stroke="#b17480" stroke-width="2"/>
+    <text x="1062" y="194" class="part">TJCTM24028</text>
+    <text x="1062" y="216" class="pin">TFT V1.1 · rear view</text>
+    <g class="pin" aria-label="Main LCD header from top to bottom">
+      <use href="#pin" x="1040" y="235"/><text x="1062" y="240">T_IRQ*</text>
+      <use href="#touchPin" x="1040" y="255"/><text x="1062" y="260" class="touch-text">T_DO</text>
+      <use href="#sharedPin" x="1040" y="275"/><text x="1062" y="280" class="shared-text">T_DIN</text>
+      <use href="#touchPin" x="1040" y="295"/><text x="1062" y="300" class="touch-text">T_CS</text>
+      <use href="#sharedPin" x="1040" y="315"/><text x="1062" y="320" class="shared-text">T_CLK</text>
+      <use href="#pin" x="1040" y="335"/><text x="1062" y="340">SDO(MISO)*</text>
+      <use href="#pin" x="1040" y="355"/><text x="1062" y="360">LED</text>
+      <use href="#sharedPin" x="1040" y="375"/><text x="1062" y="380" class="shared-text">SCK</text>
+      <use href="#sharedPin" x="1040" y="395"/><text x="1062" y="400" class="shared-text">SDI(MOSI)</text>
+      <use href="#displayPin" x="1040" y="415"/><text x="1062" y="420" class="display-text">DC</text>
+      <use href="#displayPin" x="1040" y="435"/><text x="1062" y="440" class="display-text">RESET</text>
+      <use href="#displayPin" x="1040" y="455"/><text x="1062" y="460" class="display-text">CS</text>
+      <use href="#groundPin" x="1040" y="475"/><text x="1062" y="480">GND</text>
+      <use href="#powerPin" x="1040" y="495"/><text x="1062" y="500">VCC</text>
+    </g>
+    <text x="1377" y="260" text-anchor="end" class="pin">SD pads</text>
+    <g class="pin" text-anchor="end" aria-label="Separate SD card pads from top to bottom">
+      <text x="1359" y="286">SD_SCK</text><use href="#pin" x="1376" y="280"/>
+      <text x="1359" y="310">SD_MISO</text><use href="#pin" x="1376" y="304"/>
+      <text x="1359" y="334">SD_MOSI</text><use href="#pin" x="1376" y="328"/>
+      <text x="1359" y="358">SD_CS</text><use href="#pin" x="1376" y="352"/>
+    </g>
+    <g class="pin" aria-label="UNO destinations for the connected LCD pins">
+      <text x="1206" y="260" text-anchor="end" class="touch-text">IO13</text>
+      <text x="1206" y="280" text-anchor="end" class="shared-text">IO11</text>
+      <text x="1206" y="300" text-anchor="end" class="touch-text">IO8</text>
+      <text x="1206" y="320" text-anchor="end" class="shared-text">IO12</text>
+      <text x="1206" y="380" text-anchor="end" class="shared-text">IO12</text>
+      <text x="1206" y="400" text-anchor="end" class="shared-text">IO11</text>
+      <text x="1206" y="420" text-anchor="end" class="display-text">IO21</text>
+      <text x="1206" y="440" text-anchor="end" class="display-text">IO9</text>
+      <text x="1206" y="460" text-anchor="end" class="display-text">IO10</text>
+    </g>
+    <text x="1377" y="382" text-anchor="end" class="pin">Leave open</text>
+    <rect x="1227" y="414" width="150" height="103" rx="8" fill="#a9b5c3" stroke="#d3dae2" stroke-width="2"/>
+    <rect x="1242" y="428" width="120" height="71" rx="5" fill="#344251"/>
+    <text x="1302" y="472" text-anchor="middle" class="pin">microSD</text>
   </g>
 
-  <rect x="445" y="854" width="719" height="129" rx="19" fill="#1e2b3a" stroke="#48617a" stroke-width="2"/>
-  <text x="467" y="888" class="label">Power and common ground</text>
-  <text x="467" y="917" class="pin">3.3 V rail for MAX9814 and TTP223 after breakout verification</text>
-  <text x="467" y="945" class="pin">Verified TFT and backlight supply · Regulated amplifier VIN</text>
-  <text x="36" y="1014" class="pin">* Optional signals</text>
-  <text x="1164" y="1014" text-anchor="end" class="pin">Colored lines show signal groups.</text>
+  <g aria-label="MAX98357A amplifier on IO14, IO17 and IO18">
+    <rect x="1040" y="565" width="360" height="252" rx="18" fill="#2b2944" stroke="#8c75b1" stroke-width="2"/>
+    <text x="1062" y="604" class="part">MAX98357A</text>
+    <use href="#ampPin" x="1040" y="633"/><text x="1062" y="639" class="pin amp-text">BCLK</text>
+    <use href="#ampPin" x="1040" y="657"/><text x="1062" y="663" class="pin amp-text">LRCLK / WS</text>
+    <use href="#ampPin" x="1040" y="686"/><text x="1062" y="692" class="pin amp-text">DIN</text>
+    <rect x="1265" y="627" width="92" height="66" rx="8" fill="#3c785d"/>
+    <circle cx="1290" cy="660" r="8" fill="#cdd8dd"/>
+    <circle cx="1330" cy="660" r="8" fill="#cdd8dd"/>
+    <text x="1062" y="750" class="pin">VIN → regulated amplifier supply</text>
+    <text x="1062" y="776" class="pin">SPK+ / SPK− → speaker</text>
+    <use href="#groundPin" x="1078" y="817"/><use href="#groundPin" x="1110" y="817"/>
+  </g>
+
+  <g aria-label="Speaker on the amplifier output pair">
+    <rect x="1040" y="883" width="360" height="125" rx="18" fill="#273446" stroke="#75879b" stroke-width="2"/>
+    <use href="#groundPin" x="1078" y="883"/><use href="#groundPin" x="1110" y="883"/>
+    <circle cx="1105" cy="945" r="36" fill="#4b5c70" stroke="#abb8ca" stroke-width="3"/>
+    <circle cx="1105" cy="945" r="23" fill="#263346" stroke="#75879b" stroke-width="2"/>
+    <circle cx="1105" cy="945" r="8" fill="#75879b"/>
+    <text x="1162" y="940" class="part">Speaker</text>
+    <text x="1162" y="967" class="pin">Check its rating</text>
+  </g>
+
+  <rect x="40" y="883" width="940" height="125" rx="18" fill="#202c3b" stroke="#526982" stroke-width="2"/>
+  <text x="62" y="922" class="label">Optional signals and supply checks</text>
+  <text x="62" y="950" class="pin">* T_IRQ → IO6 if using interrupts. TFT SDO → IO13 after checking shared MISO.</text>
+  <text x="62" y="978" class="pin">Verify the TFT VCC and LED supply on the breakout. Follow the bench checks before applying power.</text>
 </svg>
