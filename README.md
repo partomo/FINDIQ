@@ -146,9 +146,17 @@ Confirm pin assignments and wiring on the selected Fındıq board and modules. U
 3. **Interruptions and recovery.** Keep the first physical version half-duplex during playback. Both touch controls cancel the active turn and clear queued audio through `audio.abort`. `audio.eos` marks normal completion. When the connection drops, cancel the unfinished turn on the host and stop playback and clear queued audio on the board. The board retries the connection automatically and returns to idle once reconnected, ready for a new turn. Test cancellation on both ends and confirm that reconnecting starts with an empty audio queue. Voice interruption requires microphone input during playback and echo handling. [RDP audio behavior][saba-protocol]
 4. **Display and wake behavior.** Tie idle, listening, and speaking states to animations. The physical robot should wake by voice or touch. The reference model is trained for the Saba wake word. Test the Persian pronunciation of Fandoq and the pronunciation of the project name with separate recordings, similar-sounding phrases, and background noise.
 
+### Voice interaction
+
+While the connected robot is idle with its microphone enabled, it sends microphone audio to the host over the local network for wake phrase detection. If the user says the wake phrase on its own or taps a start control from idle, the robot shows its listening expression and says “Beepo!” to acknowledge that it is ready. If the wake phrase and request are spoken together, the host processes the request from that utterance.
+
+With the microphone enabled, the user has 30 seconds after a response finishes playing to start a follow-up without repeating the wake phrase. Tapping either start control while the robot is listening resets the remaining time to 30 seconds. When the listening window expires, the robot returns to idle.
+
+The touchscreen provides a microphone toggle and shows when the microphone is off. Turning it off stops capture and transmission on the robot and lets any response already being prepared or played finish. If the user tries to start a turn while it is off, the robot displays “Microphone off” and shows a distinct expression. The robot retains the off setting after a restart. The user can turn the microphone back on with the microphone toggle. Extra TTP223 sensors are an option for dedicated physical controls if needed.
+
 ### Interaction recovery
 
-If the host is disconnected, tapping the touchscreen start control or the TTP223 sensor shows an English connection status message on the display. The robot continues trying to reconnect. If a turn fails while the host is still connected, the robot shows a short English error message, plays a beep, and reopens the listening window so the user can repeat the request.
+If the host is disconnected, tapping the touchscreen start control or the TTP223 sensor shows an English connection status message on the display. The robot continues trying to reconnect. If a turn fails while the host is still connected, the robot shows a short English error message. With the microphone enabled, it plays a beep and reopens the listening window so the user can repeat the request.
 
 ### Network setup
 

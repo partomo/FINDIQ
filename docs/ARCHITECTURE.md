@@ -10,6 +10,10 @@ The current prototype is a Python command-line application. It runs a Pipecat pi
 
 The current code does not yet expose a FastAPI application or connect to the ESP32 board. The FastAPI host and board protocol belong to the physical-device integration stage. Keep the current runnable prototype usable while introducing those boundaries.
 
+## Planned Device Runtime
+
+In the first physical release, the connected board streams microphone audio over the local network while idle with the microphone enabled so the host can detect the wake phrase. The host owns wake phrase detection and the listening window. The device controls microphone capture and reports touches to the host.
+
 ## Architectural Shape
 
 Use a **modular monolith** for the host application. The repository currently has a `voice_agent` capability. Add modules such as `conversations` and `robot_device` when their behavior and ownership are concrete. A module owns its application rules and data. Other modules use its public application interface rather than reaching into its internals.

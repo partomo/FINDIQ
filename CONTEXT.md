@@ -7,7 +7,7 @@ This glossary defines the product concepts shared by the laptop voice assistant 
 **Wake phrase**: A spoken phrase that opens a listening window for a new conversation turn.
 _Avoid_: Activation keyword, trigger phrase
 
-**Listening window**: The period in which Fındıq accepts a user turn or a follow-up after the wake phrase.
+**Listening window**: The period in which Fındıq accepts speech for a turn. It can open after a wake phrase, a touch, a completed response, or a recoverable error.
 _Avoid_: Session timeout, unless referring to the lifetime of the whole conversation
 
 **Turn**: One user utterance and the assistant response generated for it.
