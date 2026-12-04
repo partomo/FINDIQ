@@ -42,7 +42,7 @@ FastAPI routes and CLI commands translate external input and invoke application 
 
 ## Data and Persistence
 
-The current prototype has no persistent conversation store. Keep session context scoped to the running interaction. Before adding persistent history, decide retention, deletion, and what audio or transcript data is stored. Introduce a database only with a concrete persistence requirement.
+The first release keeps conversation context in host process memory. Follow-up turns can use that context during the run, and restarting the host starts with an empty context. Persistent conversation history is a later feature. Decide retention, deletion, and what audio or transcript data to store before adding it.
 
 Each module owns writes to its data. Cross-module behavior goes through an application interface or an event. Do not introduce separate databases per module while the application is a single-process modular monolith.
 

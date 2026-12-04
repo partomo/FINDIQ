@@ -24,7 +24,7 @@ The laptop prototype comes first. The electronics and drivers will use the parts
 | Face and display | Two-dimensional eye movement, blinking, expressions for common states, and right-to-left Persian text and notifications. Drawing and resolution will match the Fındıq display. |
 | Device audio | Microphone input, speaker output, volume, beeps, microphone control, and immediate playback cancellation. In half-duplex mode, speaker output must stay out of the conversation input. |
 | Connectivity and diagnostics | Configure Wi-Fi and the host address on the device. Report signal strength, free memory, buffer state, and audio level. Support restarting the device from the host. |
-| Host tools | Keep session and conversation history, and provide Python controls and test tools. The planned Android host can control gaze and expressions, send text, and provide walkie-talkie and microphone monitoring controls. |
+| Host tools | Keep conversation context in memory for the first release. Provide Python controls and test tools. The planned Android host can control gaze and expressions, send text, and provide walkie-talkie and microphone monitoring controls. |
 
 ## Laptop prototype
 
@@ -41,7 +41,7 @@ You can switch between Persian and English during a conversation or request a re
 | Speech-to-text | Whisper Tiny detects the language. Shenava Rizeh transcribes Persian. Faster Whisper Small handles English and uncertain detections. [Shenava Rizeh](https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.0-sherpa-onnx) · [Faster Whisper](https://github.com/SYSTRAN/faster-whisper) | Wake-word accuracy, transcription quality, and latency. |
 | Language model | Ollama defaults to `gemma3:4b`. [Gemma 3](https://ollama.com/library/gemma3:4b) | Response quality and latency in both languages. |
 | Text-to-speech | Gooya RizehPizeh v2 exp for Persian, Piper Amy for English, and Tiny-Ava v2 for mixed-language segments. [Gooya](https://huggingface.co/Reza2kn/Gooya-RizehPizeh-v2-exp) · [Piper Amy](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/amy/medium) · [Tiny-Ava by Mehdi Allahyari / OncillaAI](https://huggingface.co/mehdi-hf/tiny-ava) | Naturalness and pronunciation of English words in Persian text. |
-| Conversation memory | Session context on the laptop. SQLite history is part of the reference design. | Define retention and deletion when persistent history is implemented. |
+| Conversation memory | Context stays in memory until the program exits. | Check that follow-up turns use earlier context and a fresh run starts with empty context. |
 
 Language detection runs on each turn. Multilingual Whisper transcribes speech when detection confidence is low. Recognition of words from a second language depends on language detection and transcription accuracy on that turn. Tiny-Ava uses the local eSpeak phonemizer for mixed text.
 
