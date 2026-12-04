@@ -1,22 +1,21 @@
 #include "robot_display.h"
 
+#include <math.h>
+
 namespace {
 constexpr int kCenterX = 120;
-constexpr int kEyeY = 122;
-constexpr int kEyeSpacing = 56;
-constexpr int kEyeWidth = 34;
-constexpr int kEyeHeight = 48;
+constexpr int kBackgroundY = 0;
 constexpr uint16_t kBackground = 0x0841;
 constexpr uint16_t kFaceColor = TFT_CYAN;
 
 const char* label(FaceState state) {
     switch (state) {
-        case FaceState::Idle: return "READY";
+        case FaceState::Idle: return "IDLE";
         case FaceState::Listening: return "LISTENING";
-        case FaceState::Processing: return "THINKING";
+        case FaceState::Processing: return "PROCESSING";
         case FaceState::Speaking: return "SPEAKING";
         case FaceState::MicrophoneOff: return "MICROPHONE OFF";
-        case FaceState::Error: return "VOICE SERVICE ERROR";
+        case FaceState::Error: return "ERROR";
     }
     return "";
 }
@@ -25,7 +24,7 @@ const char* label(FaceState state) {
 void RobotDisplay::begin(TFT_eSPI& screen) {
     screen_ = &screen;
     screen_->setRotation(0);
-    nextBlink_ = millis() + 2400;
+    nextBlink_ = millis() + 1800;
     render(millis());
 }
 
@@ -42,58 +41,88 @@ void RobotDisplay::setGaze(float x, float y) {
 }
 
 void RobotDisplay::blink() {
-    blinkUntil_ = millis() + 150;
+    blinkUntil_ = millis() + 130;
     dirty_ = true;
 }
 
 void RobotDisplay::update(uint32_t now) {
     if (now >= nextBlink_) {
         blink();
-        nextBlink_ = now + 2400 + random(1800);
+        nextBlink_ = now + 2200 + random(2200);
+    }
+    if (state_ == FaceState::Idle) {
+        gazeX_ = sinf(now / 1700.0f) * 0.18f;
+        gazeY_ = sinf(now / 2300.0f) * 0.12f;
     }
     if (now - lastFrame_ < 40) return;
     lastFrame_ = now;
-    if (dirty_ || state_ == FaceState::Processing || state_ == FaceState::Speaking) render(now);
+    render(now);
 }
 
 void RobotDisplay::render(uint32_t now) {
     if (!screen_) return;
     screen_->fillScreen(kBackground);
-    const int eyeY = kEyeY + static_cast<int>(gazeY_ * 9.0f);
-    const int leftX = kCenterX - kEyeSpacing - kEyeWidth / 2 + static_cast<int>(gazeX_ * 10.0f);
-    const int rightX = kCenterX + kEyeSpacing - kEyeWidth / 2 + static_cast<int>(gazeX_ * 10.0f);
-    const bool blinkNow = now < blinkUntil_;
-    const int eyeHeight = blinkNow ? 5 : state_ == FaceState::MicrophoneOff ? 27 : kEyeHeight;
-    screen_->fillRoundRect(leftX, eyeY, kEyeWidth, eyeHeight, 15, kFaceColor);
-    screen_->fillRoundRect(rightX, eyeY, kEyeWidth, eyeHeight, 15, kFaceColor);
 
-    if (state_ == FaceState::Listening) {
-        screen_->drawCircle(kCenterX, 207, 16, TFT_GREEN);
-        screen_->drawCircle(kCenterX, 207, 21, TFT_GREEN);
-    } else if (state_ == FaceState::Speaking) {
-        const int mouthHeight = 12 + static_cast<int>((now / 120) % 3) * 5;
-        screen_->fillRoundRect(kCenterX - 18, 199, 36, mouthHeight, 10, TFT_ORANGE);
-    } else if (state_ == FaceState::Processing) {
-        const int dot = static_cast<int>((now / 300) % 3);
-        for (int i = 0; i < 3; ++i) {
-            screen_->fillCircle(kCenterX - 18 + i * 18, 208, i == dot ? 5 : 3, TFT_YELLOW);
-        }
-    } else if (state_ == FaceState::MicrophoneOff) {
-        screen_->drawLine(kCenterX - 15, 195, kCenterX + 15, 220, TFT_RED);
-        screen_->drawLine(kCenterX + 15, 195, kCenterX - 15, 220, TFT_RED);
-    } else if (state_ == FaceState::Error) {
-        screen_->drawLine(kCenterX - 18, 216, kCenterX, 198, TFT_RED);
-        screen_->drawLine(kCenterX, 198, kCenterX + 18, 216, TFT_RED);
-    } else {
-        screen_->drawLine(kCenterX - 18, 204, kCenterX, 214, TFT_CYAN);
-        screen_->drawLine(kCenterX, 214, kCenterX + 18, 204, TFT_CYAN);
+    // Antenna, ears, and rounded head shell.
+    screen_->drawLine(kCenterX, 37, kCenterX, 58, kFaceColor);
+    screen_->fillCircle(kCenterX, 31, 8, kFaceColor);
+    screen_->fillRoundRect(27, 89, 15, 49, 7, kFaceColor);
+    screen_->fillRoundRect(198, 89, 15, 49, 7, kFaceColor);
+    screen_->drawRoundRect(39, 55, 162, 175, 37, kFaceColor);
+
+    const int gazeX = static_cast<int>(gazeX_ * 8.0f);
+    const int gazeY = static_cast<int>(gazeY_ * 6.0f);
+    const int eyeY = 103 + gazeY;
+    const bool blinkNow = now < blinkUntil_;
+    const bool worried = state_ == FaceState::Error;
+    const bool sleepy = state_ == FaceState::MicrophoneOff;
+    const int eyeHeight = blinkNow ? 4 : sleepy ? 22 : worried ? 37 : 43;
+    const int leftX = 73 + gazeX;
+    const int rightX = 152 + gazeX;
+
+    screen_->fillRoundRect(leftX, eyeY, 27, eyeHeight, 12, kFaceColor);
+    screen_->fillRoundRect(rightX, eyeY, 27, eyeHeight, 12, kFaceColor);
+    if (worried) {
+        screen_->drawLine(leftX - 1, eyeY - 5, leftX + 16, eyeY - 10, kFaceColor);
+        screen_->drawLine(rightX + 10, eyeY - 10, rightX + 27, eyeY - 5, kFaceColor);
     }
 
-    screen_->setTextColor(TFT_WHITE, kBackground);
+    if (state_ == FaceState::Listening) {
+        const int radius = 17 + static_cast<int>((now / 180) % 8);
+        screen_->drawCircle(kCenterX, 195, radius, TFT_GREEN);
+        screen_->drawCircle(kCenterX, 195, radius + 7, TFT_GREEN);
+        screen_->fillRoundRect(91, 187, 58, 13, 6, kBackground);
+        screen_->drawLine(103, 193, 113, 201, TFT_GREEN);
+        screen_->drawLine(113, 201, 127, 185, TFT_GREEN);
+    } else if (state_ == FaceState::Speaking) {
+        const int mouthHeight = 12 + static_cast<int>((now / 110) % 4) * 4;
+        screen_->fillRoundRect(102, 184, 36, mouthHeight, 12, TFT_ORANGE);
+        screen_->drawCircle(33, 115, 17 + (now / 150) % 5, TFT_ORANGE);
+        screen_->drawCircle(207, 115, 17 + (now / 150) % 5, TFT_ORANGE);
+    } else if (state_ == FaceState::Processing) {
+        const int activeDot = static_cast<int>((now / 240) % 3);
+        for (int i = 0; i < 3; ++i) {
+            screen_->fillCircle(102 + i * 18, 194, i == activeDot ? 5 : 3, TFT_YELLOW);
+        }
+    } else if (state_ == FaceState::MicrophoneOff) {
+        screen_->drawCircle(kCenterX, 195, 15, TFT_RED);
+        screen_->drawLine(107, 182, 133, 208, TFT_RED);
+        screen_->drawLine(133, 182, 107, 208, TFT_RED);
+    } else if (state_ == FaceState::Error) {
+        screen_->drawTriangle(kCenterX, 180, 99, 211, 141, 211, TFT_RED);
+        screen_->drawLine(kCenterX, 190, kCenterX, 200, TFT_RED);
+        screen_->fillCircle(kCenterX, 205, 2, TFT_RED);
+    } else {
+        screen_->drawLine(101, 194, 120, 204, kFaceColor);
+        screen_->drawLine(120, 204, 139, 194, kFaceColor);
+    }
+
     screen_->setTextDatum(MC_DATUM);
-    screen_->drawString(label(state_), kCenterX, 270, 2);
-    screen_->fillRoundRect(58, 286, 124, 26, 8, state_ == FaceState::Listening ? TFT_GREEN : TFT_DARKGREY);
-    screen_->setTextColor(TFT_WHITE, state_ == FaceState::Listening ? TFT_GREEN : TFT_DARKGREY);
-    screen_->drawString("START", kCenterX, 299, 2);
+    screen_->setTextColor(TFT_WHITE, kBackground);
+    screen_->drawString(label(state_), kCenterX, 253, 2);
+    const uint16_t button = state_ == FaceState::Listening ? TFT_GREEN : TFT_DARKGREY;
+    screen_->fillRoundRect(58, 278, 124, 28, 8, button);
+    screen_->setTextColor(TFT_WHITE, button);
+    screen_->drawString("START", kCenterX, 292, 2);
     dirty_ = false;
 }
