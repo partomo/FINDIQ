@@ -61,7 +61,14 @@ class RobotTransportTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len([frame for frame in messages if isinstance(frame, OutputTransportMessageFrame)]), 1)
 
     def test_websocket_rejects_a_missing_hello(self):
-        client = TestClient(create_robot_app(lambda _transport, _coordinator: None))
+        client = TestClient(create_robot_app(lambda _transport, _coordinator: None), client=("127.0.0.1", 50000))
         with client.websocket_connect("/ws/robot") as websocket:
             with self.assertRaises(WebSocketDisconnect):
                 websocket.receive_text()
+
+    def test_device_controls_require_an_active_loopback_session(self):
+        client = TestClient(create_robot_app(lambda _transport, _coordinator: None), client=("127.0.0.1", 50000))
+        self.assertEqual(client.get("/robot/status").status_code, 409)
+        self.assertEqual(client.put("/robot/volume?level=0.5").status_code, 409)
+        self.assertEqual(client.post("/robot/restart").status_code, 409)
+        self.assertEqual(client.put("/robot/volume?level=1.5").status_code, 422)

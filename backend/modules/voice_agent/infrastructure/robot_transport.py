@@ -1,6 +1,7 @@
 """Translate the RDP 1.0 audio protocol at the robot WebSocket boundary."""
 
 import json
+import asyncio
 
 from fastapi import WebSocket
 from pipecat.frames.frames import (
@@ -42,13 +43,23 @@ class RobotSerializer(FrameSerializer):
         super().__init__()
         self.socket = socket
         self._sequence = 0
-        self._pending: dict[str, str] = {}
+        self._pending: dict[str, tuple[str, asyncio.Future]] = {}
 
     def request(self, method: str, **params: object) -> str:
         self._sequence += 1
         request_id = str(self._sequence)
-        self._pending[request_id] = method
+        self._pending[request_id] = (method, asyncio.get_running_loop().create_future())
         return json.dumps({"v": "1.0", "kind": "req", "id": request_id, "method": method, "params": params})
+
+    async def call(self, method: str, **params: object) -> dict:
+        message = json.loads(self.request(method, **params))
+        request_id = message["id"]
+        future = self._pending[request_id][1]
+        try:
+            await self.socket.send_text(json.dumps(message))
+            return await asyncio.wait_for(future, timeout=5)
+        finally:
+            self._pending.pop(request_id, None)
 
     async def deserialize(self, data: str | bytes) -> Frame | None:
         try:
@@ -58,12 +69,14 @@ class RobotSerializer(FrameSerializer):
                 return InputAudioRawFrame(data, WIRE_RATE, 1)
             envelope = parse_envelope(data)
             if envelope["kind"] == "res":
-                method = self._pending.pop(envelope["id"], None)
-                if method is None:
+                pending = self._pending.get(envelope["id"])
+                if pending is None:
                     raise ValueError("Unknown request ID")
+                method, future = pending
                 if envelope["status"] == "error":
-                    await self.socket.close(code=1011, reason=f"Robot rejected {method}")
-                    raise RuntimeError(f"Robot rejected {method}")
+                    future.set_exception(RuntimeError(f"Robot rejected {method}: {envelope['error']['message']}"))
+                elif not future.done():
+                    future.set_result(envelope["result"])
                 return None
             return InputTransportMessageFrame(envelope)
         except (ValueError, RecursionError):
