@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 from loguru import logger
+from piper import PiperVoice
 from piper.phonemize_espeak import EspeakPhonemizer
 from pipecat.frames.frames import ErrorFrame, Frame
 from pipecat.services.piper.tts import PiperTTSService
@@ -86,20 +87,15 @@ class TinyAva:
 
 class BilingualTTS(PiperTTSService):
     def __init__(
-        self, *, gooya_path: Path, tiny_ava_path: Path, session_language: Callable[[], Language], **kwargs
+        self,
+        *,
+        persian_voice_path: Path,
+        tiny_ava_path: Path,
+        session_language: Callable[[], Language],
+        **kwargs,
     ):
-        try:
-            from gooya_tts import GooyaTTS
-        except ModuleNotFoundError as error:
-            if error.name != "gooya_tts":
-                raise
-            raise RuntimeError(f'Install the Gooya runtime with: python -m pip install "{gooya_path}"') from error
-
         super().__init__(**kwargs)
-        try:
-            self._gooya = GooyaTTS(gooya_path, device="cpu")
-        except UnicodeDecodeError as error:
-            raise RuntimeError("Gooya requires UTF-8. Run: python -X utf8 -m backend.main") from error
+        self._persian_voice = PiperVoice.load(persian_voice_path)
         self._tiny_ava = TinyAva(tiny_ava_path)
         self._session_language = session_language
 
@@ -109,7 +105,33 @@ class BilingualTTS(PiperTTSService):
         if latin and persian:
             engine = self._tiny_ava
         elif persian or (not latin and self._session_language() == Language.FA):
-            engine = self._gooya
+            logger.debug("TTS route: Piper Persian")
+            try:
+                await self.start_tts_usage_metrics(text)
+                chunks = iter(self._persian_voice.synthesize(text))
+
+                def next_audio_chunk() -> bytes | None:
+                    try:
+                        return next(chunks).audio_int16_bytes
+                    except StopIteration:
+                        return None
+
+                async def pcm():
+                    while (chunk := await asyncio.to_thread(next_audio_chunk)) is not None:
+                        yield chunk
+
+                async for frame in self._stream_audio_frames_from_iterator(
+                    pcm(),
+                    in_sample_rate=self._persian_voice.config.sample_rate,
+                    context_id=context_id,
+                ):
+                    await self.stop_ttfb_metrics()
+                    yield frame
+            except Exception as error:
+                yield ErrorFrame(error=f"Persian Piper synthesis failed: {error}")
+            finally:
+                await self.stop_ttfb_metrics()
+            return
         else:
             logger.debug("TTS route: Piper")
             async for frame in super().run_tts(text, context_id):

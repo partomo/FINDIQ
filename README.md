@@ -7,7 +7,7 @@ The same Python application can host a robot over the local network. The ESP32-S
 ## Features
 
 - **Bilingual speech.** Silero detects speech boundaries. Whisper Tiny identifies the language on each turn. Confident Persian speech goes to Shenava Rizeh, while Faster Whisper handles English and uncertain detections.
-- **Spoken replies.** Gooya RizehPizeh is the configured Persian voice, Piper Amy the default English voice, and Tiny-Ava handles segments containing both Persian and Latin letters.
+- **Spoken replies.** Piper Amir is the configured Persian voice, Piper Amy the default English voice, and Tiny-Ava handles segments containing both Persian and Latin letters.
 - **Follow-up questions.** Say the wake phrase on its own or include the question in the same utterance. After playback ends, you have 30 seconds to start a follow-up. Conversation context stays in memory during the session.
 - **Robot host.** FastAPI accepts one compatible robot at a time. Local Python controls read device telemetry, adjust volume and request a restart.
 
@@ -17,14 +17,12 @@ For the laptop walkthrough, use Windows PowerShell, Python 3.11 (the version use
 
 ## Installation and first run
 
-From the repository root, create a virtual environment and prepare the speech models. `--prepare` downloads the assets into `.local/models/`, including the Gooya package installed by the last command.
+From the repository root, create a virtual environment and prepare the speech models. `--prepare` downloads the assets into `.local/models/`.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -X utf8 -m backend.main --prepare
-.\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-.\.venv\Scripts\python.exe -m pip install .\.local\models\gooya-release
 ```
 
 Start Ollama. If its desktop service is already running, go straight to the next block. Otherwise, run `ollama serve` in a separate terminal and leave it open. Pull the model once, then start the assistant.
@@ -65,6 +63,7 @@ Pass options to `backend.main` when you start it. Use `--help` for the full list
 | Whisper transcription model | `small` | Choose `tiny`, `base`, `small` or `medium` with `--stt-model`. Pass the same choice to `--prepare` and to the running assistant. |
 | Whisper device | `auto` | `--stt-device cpu` forces CPU. `--stt-device cuda` requires a compatible NVIDIA runtime. |
 | English voice | `en_US-amy-medium` | Pass the same Piper voice identifier with `--voice` during preparation and at startup. |
+| Persian voice | `fa_IR-amir-medium` | Downloaded automatically during `--prepare`; the English voice option does not change it. |
 | Wake phrase and diagnostics | Wake phrase enabled | Use `--always-listen` to bypass the wake phrase on the laptop, `--verbose` for routing logs, or `--measure` for per-turn timing. |
 
 ### Run with Gemini
@@ -116,7 +115,7 @@ While disconnected, a start tap will show the connection status in English. The 
 
 ## First milestone
 
-Validate an offline, multi-turn Persian conversation on the laptop, an English follow-up, and a fresh session with empty context. Gooya is the configured Persian voice. Use listening trials with names, numbers and mixed-language speech to evaluate pronunciation and time to playback. The physical release adds an end-to-end conversation and recovery checks with the enclosure closed. [Acceptance criteria](docs/TASKS.md)
+Validate an offline, multi-turn Persian conversation on the laptop, an English follow-up, and a fresh session with empty context. Piper Amir is the configured Persian voice. Use listening trials with names, numbers and mixed-language speech to evaluate pronunciation and time to playback. The physical release adds an end-to-end conversation and recovery checks with the enclosure closed. [Acceptance criteria](docs/TASKS.md)
 
 ### Local testing and measurements
 
@@ -141,7 +140,7 @@ The first physical release uses the laptop as host. A home server, an Android ho
 - [Product requirements](docs/PRD.md) and [implementation plan](docs/TASKS.md).
 - [Architecture](docs/ARCHITECTURE.md), [glossary](GLOSSARY.md) and [architecture decisions](docs/adr/).
 - [Repository instructions](AGENTS.md), [backend guidance](backend/AGENTS.md) and [test guidance](tests/AGENTS.md).
-- Speech models include [Shenava Rizeh](https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.0-sherpa-onnx), [Gooya RizehPizeh](https://huggingface.co/Reza2kn/Gooya-RizehPizeh-v2-exp), [Piper Amy](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/amy/medium) and [Tiny-Ava by Mehdi Allahyari / OncillaAI](https://huggingface.co/mehdi-hf/tiny-ava).
+- Speech models include [Shenava Rizeh](https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.0-sherpa-onnx), [Piper Persian Amir](https://huggingface.co/rhasspy/piper-voices/tree/main/fa/fa_IR/amir/medium), [Piper Amy](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/amy/medium) and [Tiny-Ava by Mehdi Allahyari / OncillaAI](https://huggingface.co/mehdi-hf/tiny-ava).
 - Saba AI is a behavioral and protocol reference pinned to commit `23ad89e`. Its source is licensed under CC BY-NC-SA 4.0. [Reference source][saba-source] · [Reference license][saba-license]
 - Fındıq's code is released under the [MIT License](LICENSE). Dependencies and separately downloaded models have their own licenses.
 

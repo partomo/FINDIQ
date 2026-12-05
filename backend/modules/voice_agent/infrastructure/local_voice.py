@@ -54,23 +54,10 @@ SAMPLE_RATE_OUT = 24_000
 WHISPER_FILES = ("config.json", "model.bin", "tokenizer.json", "vocabulary.txt")
 PIPER_SUFFIXES = (".onnx", ".onnx.json")
 SHENAVA_FILES = ("model.onnx", "tokens.txt")
-GOOYA_FILES = (
-    "gooya_config.json", "acoustic.safetensors", "vocoder.safetensors",
-    "frontend/config.json", "frontend/generation_config.json", "frontend/model.safetensors",
-    "frontend/tokenizer_config.json", "frontend/special_tokens_map.json",
-    "frontend/added_tokens.json", "frontend/overlay.json",
-)
-GOOYA_INSTALL_FILES = (
-    "gooya_tts/__init__.py", "gooya_tts/runtime.py", "gooya_tts/hifigan.py",
-    "gooya_tts/networks.py", "gooya_tts/normalize.py", "gooya_tts/words.py",
-    "pyproject.toml", "requirements.txt", "LICENSE", "NOTICE",
-    "licenses/HiFi-GAN-MIT.txt", "licenses/Negara-Apache-2.0.txt",
-)
+PERSIAN_PIPER_VOICE = "fa_IR-amir-medium"
 TINY_AVA_FILES = ("onnx/tiny-ava-v2.onnx", "onnx/tiny-ava-v2.json")
 LOCAL_MODELS = (
     ("shenava", "Reza2kn/Shenava-Rizeh-v1.0-sherpa-onnx", "57173ab4b3f6a646e1664e02f8bbec5a9386cabc", SHENAVA_FILES),
-    ("gooya-release", "Reza2kn/Gooya-RizehPizeh-v2-exp", "f68f12fab6d609c6c0579865b3cc10ffbcd771a5",
-     GOOYA_FILES + GOOYA_INSTALL_FILES),
     ("tiny-ava", "mehdi-hf/tiny-ava", "3640815e1b1b428421b48f4a4b760e678f27dd39", TINY_AVA_FILES),
 )
 
@@ -99,9 +86,10 @@ def prepare_speech_models(stt_model: str, voice: str) -> None:
             snapshot_download(repository, revision=revision, local_dir=path, allow_patterns=files)
 
     piper_cache = MODEL_DIR / "piper"
-    if not all((piper_cache / f"{voice}{suffix}").is_file() for suffix in PIPER_SUFFIXES):
-        piper_cache.mkdir(parents=True, exist_ok=True)
-        download_voice(voice, piper_cache)
+    piper_cache.mkdir(parents=True, exist_ok=True)
+    for piper_voice in dict.fromkeys((voice, PERSIAN_PIPER_VOICE)):
+        if not all((piper_cache / f"{piper_voice}{suffix}").is_file() for suffix in PIPER_SUFFIXES):
+            download_voice(piper_voice, piper_cache)
 
 
 def select_stt_backend(preference: str) -> tuple[str, str]:
@@ -276,13 +264,14 @@ def build_stt(stt_model: str, stt_device: str) -> BilingualSTT:
 
 def build_tts(voice: str, session_language: Callable[[], str]) -> BilingualTTS:
     piper_cache = MODEL_DIR / "piper"
-    gooya_path = MODEL_DIR / "gooya-release"
     tiny_ava_path = MODEL_DIR / "tiny-ava"
-    require_assets(piper_cache, tuple(f"{voice}{suffix}" for suffix in PIPER_SUFFIXES))
-    require_assets(gooya_path, GOOYA_FILES)
+    require_assets(
+        piper_cache,
+        tuple(f"{piper_voice}{suffix}" for piper_voice in (voice, PERSIAN_PIPER_VOICE) for suffix in PIPER_SUFFIXES),
+    )
     require_assets(tiny_ava_path, TINY_AVA_FILES)
     return BilingualTTS(
-        gooya_path=gooya_path,
+        persian_voice_path=piper_cache / f"{PERSIAN_PIPER_VOICE}.onnx",
         tiny_ava_path=tiny_ava_path / "onnx",
         session_language=lambda: Language(session_language()),
         download_dir=piper_cache,
