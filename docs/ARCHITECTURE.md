@@ -22,7 +22,7 @@ In the first physical release, the connected board streams microphone audio over
 
 Use a **modular monolith** for the host application. The repository currently has a `voice_agent` capability. Add modules such as `conversations` and `robot_device` when their behavior and ownership are concrete. A module owns its application rules and data. Other modules use its public application interface rather than reaching into its internals.
 
-Apply **DDD** to the language of spoken turns, wake behavior, conversation lifecycle, and device interaction. Put invariants in domain behavior where they exist. Keep the project glossary in `CONTEXT.md` current as terms are decided.
+Apply **DDD** to the language of spoken turns, wake behavior, conversation lifecycle, and device interaction. Put invariants in domain behavior where they exist. Keep the project glossary in `GLOSSARY.md` current as terms are decided.
 
 Apply **Clean Architecture** at boundaries where it protects behavior. Domain and application code stay independent from FastAPI, Pipecat, model providers, audio libraries, persistence, and hardware. Infrastructure implements ports declared by the inner layers. The application entry point wires concrete implementations.
 
@@ -66,4 +66,4 @@ Each module owns writes to its data. Cross-module behavior goes through an appli
 
 ## Documentation Maintenance
 
-`AGENTS.md` contains workflow rules. This file records the current architecture and its boundaries. `CONTEXT.md` is the project glossary. `docs/adr/` records significant decisions with durable trade-offs. Update the source of truth when implementation or an accepted decision changes. Keep `README.md` focused on product overview and the current way to run the project.
+`AGENTS.md` contains workflow rules. This file records the current architecture and its boundaries. `GLOSSARY.md` is the project glossary. `docs/adr/` records significant decisions with durable trade-offs. Update the source of truth when implementation or an accepted decision changes. Keep `README.md` focused on product overview and the current way to run the project.

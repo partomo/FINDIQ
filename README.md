@@ -2,7 +2,7 @@
 
 ## Development Guidance
 
-The project architecture and module boundaries are documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Domain terms are listed in [CONTEXT.md](CONTEXT.md). Repository-wide agent instructions are in [AGENTS.md](AGENTS.md), with additional guidance for [backend](backend/AGENTS.md) and [tests](tests/AGENTS.md). Significant architectural decisions are recorded in [docs/adr](docs/adr/).
+The project architecture and module boundaries are documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Domain terms are listed in [GLOSSARY.md](GLOSSARY.md). Repository-wide agent instructions are in [AGENTS.md](AGENTS.md), with additional guidance for [backend](backend/AGENTS.md) and [tests](tests/AGENTS.md). Significant architectural decisions are recorded in [docs/adr](docs/adr/).
 
 Fındıq is a desktop voice assistant. The laptop prototype chooses between Persian and English on each turn. It transcribes speech and plays responses locally, with Ollama or the Gemini API generating the response text. Saba AI is the reference for the physical robot's features and behavior.
 

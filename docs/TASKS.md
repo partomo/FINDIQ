@@ -8,7 +8,7 @@ Start T01 (measurement) and T03 (host boundaries) independently. T06 can run in 
 
 ## Project rules and sources
 
-Follow the [project rules](../AGENTS.md), [backend rules](../backend/AGENTS.md) and [test rules](../tests/AGENTS.md). Use the [glossary](../CONTEXT.md), [architecture](ARCHITECTURE.md) and [host architecture decision](adr/0001-modular-monolith.md) for boundaries and terminology. Record significant hard-to-reverse choices in an ADR. Keep hardware checks separate from deterministic tests. Commit summary measurements and verified wiring updates. Keep credentials, recordings, local models and machine-specific state out of Git.
+Follow the [project rules](../AGENTS.md), [backend rules](../backend/AGENTS.md) and [test rules](../tests/AGENTS.md). Use the [glossary](../GLOSSARY.md), [architecture](ARCHITECTURE.md) and [host architecture decision](adr/0001-modular-monolith.md) for boundaries and terminology. Record significant hard-to-reverse choices in an ADR. Keep hardware checks separate from deterministic tests. Commit summary measurements and verified wiring updates. Keep credentials, recordings, local models and machine-specific state out of Git.
 
 ## Laptop milestone
 
