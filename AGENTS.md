@@ -9,7 +9,7 @@ Read `docs/ARCHITECTURE.md` before changing application structure, module bounda
 - Keep dependencies pointed inward. Use application ports for external capabilities and implement them in infrastructure. Assemble concrete dependencies at the application entry point.
 - Apply DDD to real voice-agent and device rules. Keep domain terms consistent with `GLOSSARY.md` and update it when a term is resolved or changes meaning.
 - Use CQRS only when read and write needs differ. Use domain events for meaningful state changes and pipeline events; keep delivery in-process until reliability or scaling requirements justify infrastructure.
-- Keep each change focused on one feature or maintenance concern. Before finishing, update the relevant Markdown source of truth when behavior, architecture, setup, or a decision changes. Do not copy environment facts that are discoverable from the code or CLI.
+- Keep each change focused on one feature or maintenance concern. Every code change must include a review of the related Markdown files and update the relevant source of truth in the same change so documentation stays aligned with the code. Keep behavior, architecture, setup, interfaces, and accepted decisions documented where relevant. Do not copy environment facts that are discoverable from the code or CLI.
 - Review the complete diff, run the checks relevant to the change, then create one focused commit and push it to the configured remote. Do not combine unrelated features in one commit.
 - Never commit credentials, local models, audio captures, or machine-specific state.
 
