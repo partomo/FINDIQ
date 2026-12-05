@@ -9,7 +9,6 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 from loguru import logger
-from piper import PiperVoice
 from piper.phonemize_espeak import EspeakPhonemizer
 from pipecat.frames.frames import ErrorFrame, Frame
 from pipecat.services.piper.tts import PiperTTSService
@@ -95,13 +94,11 @@ class BilingualTTS(PiperTTSService):
     def __init__(
         self,
         *,
-        persian_voice_path: Path,
         tiny_ava_path: Path,
         session_language: Callable[[], Language],
         **kwargs,
     ):
         super().__init__(**kwargs)
-        self._persian_voice = PiperVoice.load(persian_voice_path)
         self._tiny_ava = TinyAva(tiny_ava_path)
         self._session_language = session_language
 
