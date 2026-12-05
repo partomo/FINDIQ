@@ -54,7 +54,13 @@ class TinyAva:
             phrases.extend("".join(phones) for phones in self._phonemizer.phonemize(voice, run))
         return self._phone_pattern.findall(" ".join(phrases).translate(PHONE_ALIASES))
 
-    def synthesize(self, text: str) -> np.ndarray:
+    def synthesize(
+        self,
+        text: str,
+        *,
+        speed: float = 1.0,
+        pitch_shift: float = 0.0,
+    ) -> np.ndarray:
         phones = ["<bos>"]
         stress = [0]
         pending_stress = 0
@@ -77,8 +83,8 @@ class TinyAva:
                 "tokens": np.array([[self._symbols[phone] for phone in phones]], dtype=np.int64),
                 "stress": np.array([stress], dtype=np.int64),
                 "voice": np.array([0], dtype=np.int64),
-                "speed": np.array([1.0], dtype=np.float32),
-                "pitch_shift": np.array([0.0], dtype=np.float32),
+                "speed": np.array([speed], dtype=np.float32),
+                "pitch_shift": np.array([pitch_shift], dtype=np.float32),
                 "pitch_range": np.array([1.0], dtype=np.float32),
             },
         )
@@ -104,43 +110,27 @@ class BilingualTTS(PiperTTSService):
         latin = bool(LATIN_LETTER.search(text))
         if latin and persian:
             engine = self._tiny_ava
+            speed = 1.0
+            pitch_shift = 0.0
+            logger.debug("TTS route: {}", type(engine).__name__)
         elif persian or (not latin and self._session_language() == Language.FA):
-            logger.debug("TTS route: Piper Persian")
-            try:
-                await self.start_tts_usage_metrics(text)
-                chunks = iter(self._persian_voice.synthesize(text))
-
-                def next_audio_chunk() -> bytes | None:
-                    try:
-                        return next(chunks).audio_int16_bytes
-                    except StopIteration:
-                        return None
-
-                async def pcm():
-                    while (chunk := await asyncio.to_thread(next_audio_chunk)) is not None:
-                        yield chunk
-
-                async for frame in self._stream_audio_frames_from_iterator(
-                    pcm(),
-                    in_sample_rate=self._persian_voice.config.sample_rate,
-                    context_id=context_id,
-                ):
-                    await self.stop_ttfb_metrics()
-                    yield frame
-            except Exception as error:
-                yield ErrorFrame(error=f"Persian Piper synthesis failed: {error}")
-            finally:
-                await self.stop_ttfb_metrics()
-            return
+            engine = self._tiny_ava
+            speed = 0.93
+            pitch_shift = 0.058
+            logger.debug("TTS route: TinyAva Persian")
         else:
             logger.debug("TTS route: Piper")
             async for frame in super().run_tts(text, context_id):
                 yield frame
             return
 
-        logger.debug("TTS route: {}", type(engine).__name__)
         try:
-            audio = await asyncio.to_thread(engine.synthesize, text)
+            audio = await asyncio.to_thread(
+                engine.synthesize,
+                text,
+                speed=speed,
+                pitch_shift=pitch_shift,
+            )
             if audio.size == 0:
                 raise ValueError("No audio was generated.")
             await self.start_tts_usage_metrics(text)
