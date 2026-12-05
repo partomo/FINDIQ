@@ -138,6 +138,7 @@ The first physical release uses the laptop as host. A home server, an Android ho
 
 ## Project references
 
+- [Product requirements](docs/PRD.md) and [implementation plan](docs/TASKS.md).
 - [Architecture](docs/ARCHITECTURE.md), [glossary](GLOSSARY.md) and [architecture decisions](docs/adr/).
 - [Repository instructions](AGENTS.md), [backend guidance](backend/AGENTS.md) and [test guidance](tests/AGENTS.md).
 - Speech models include [Shenava Rizeh](https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.0-sherpa-onnx), [Gooya RizehPizeh](https://huggingface.co/Reza2kn/Gooya-RizehPizeh-v2-exp), [Piper Amy](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/amy/medium) and [Tiny-Ava by Mehdi Allahyari / OncillaAI](https://huggingface.co/mehdi-hf/tiny-ava).
