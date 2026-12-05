@@ -51,6 +51,7 @@ MODEL_DIR = Path(__file__).resolve().parents[4] / ".local" / "models"
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 SAMPLE_RATE_IN = 16_000
 SAMPLE_RATE_OUT = 24_000
+_CUDA_DLL_DIRECTORY_HANDLES: list[object] = []
 WHISPER_FILES = ("config.json", "model.bin", "tokenizer.json", "vocabulary.txt")
 PIPER_SUFFIXES = (".onnx", ".onnx.json")
 SHENAVA_FILES = ("model.onnx", "tokens.txt")
@@ -90,12 +91,44 @@ def prepare_speech_models(stt_model: str, voice: str) -> None:
         download_voice(voice, piper_cache)
 
 
+def _register_cuda_dll_directories() -> None:
+    """Expose installed CUDA runtime DLL folders to Python on Windows."""
+    if os.name != "nt":
+        return
+
+    directories: set[Path] = set()
+    for variable in ("CUDA_PATH", "CUDA_PATH_V12_8"):
+        cuda_root = os.environ.get(variable)
+        if cuda_root:
+            directories.add(Path(cuda_root) / "bin")
+
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        runtime_root = Path(local_app_data) / "Programs" / "NVIDIA"
+        directories.update(
+            (
+                runtime_root / "CUDA12-runtime" / "nvidia" / "cublas" / "bin",
+                runtime_root / "CUDA12-runtime" / "nvidia" / "cudnn" / "bin",
+                runtime_root / "CUDA12-runtime" / "nvidia" / "cuda_nvrtc" / "bin",
+                runtime_root / "CUDA12-runtime-extra" / "nvidia" / "cuda_runtime" / "bin",
+            )
+        )
+
+    for directory in directories:
+        if directory.is_dir():
+            try:
+                _CUDA_DLL_DIRECTORY_HANDLES.append(os.add_dll_directory(str(directory)))
+            except OSError as error:
+                logger.debug("Unable to register CUDA DLL directory {}: {}", directory, error)
+
+
 def select_stt_backend(preference: str) -> tuple[str, str]:
     """Use a supported NVIDIA backend when available, otherwise CPU int8."""
     if preference == "cpu":
         return "cpu", "int8"
 
     try:
+        _register_cuda_dll_directories()
         import ctranslate2
 
         cuda_count = ctranslate2.get_cuda_device_count()

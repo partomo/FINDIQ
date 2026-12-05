@@ -61,7 +61,7 @@ Pass options to `backend.main` when you start it. Use `--help` for the full list
 | Microphone and speaker | System audio devices | Run `--list-devices`, then pass the reported indexes with `--input-device` and `--output-device`. |
 | Language model | Ollama, `gemma3:4b`, on `127.0.0.1:11434` | Pull a different Ollama model and pass its name with `--llm-model`. Use `--ollama-port` if your service runs on a different port. |
 | Whisper transcription model | `small` | Choose `tiny`, `base`, `small` or `medium` with `--stt-model`. Pass the same choice to `--prepare` and to the running assistant. |
-| Whisper device | `auto` | `--stt-device cpu` forces CPU. `--stt-device cuda` requires a compatible NVIDIA runtime. |
+| Whisper device | `auto` | `--stt-device cpu` forces CPU. `--stt-device cuda` requires an NVIDIA GPU with CUDA 12 cuBLAS and cuDNN 9 runtime libraries available. On Windows, the application registers the CUDA DLL directories before initializing Whisper. |
 | English voice | `en_US-amy-medium` | Pass the same Piper voice identifier with `--voice` during preparation and at startup. |
 | Persian voice | Tiny-Ava Parisa | Runs at a calmer rate with a slight pitch increase; downloaded automatically during `--prepare`. |
 | Wake phrase and diagnostics | Wake phrase enabled | Use `--always-listen` to bypass the wake phrase on the laptop, `--verbose` for routing logs, or `--measure` for per-turn timing. |
