@@ -220,11 +220,11 @@ Resolve the product decisions that precede transcript archives, home control or 
 
 ## Conversation continuity and personal memory
 
-The following four implementation tickets are the local draft of the GitHub breakdown for the new requirements. GitHub issue publication is pending repository write access. All four belong to product requirements issue [#19](https://github.com/partomo/FINDIQ/issues/19); keep their blocking relationships in sync when publishing.
+The following four implementation tickets are tracked as child issues of product requirements issue [#19](https://github.com/partomo/FINDIQ/issues/19). All four are implemented and closed; T21 and T22 depend on T20.
 
 ### T19 — Compact long-running conversation context
 
-**GitHub issue** Pending publication; implementation complete locally. **Prerequisites** None.
+**GitHub issue** [#20](https://github.com/partomo/FINDIQ/issues/20) (closed). **Prerequisites** None.
 
 - [x] Before each model turn, estimate context size and send it unchanged while below the configured budget.
 - [x] Above budget, summarize older turns with the selected provider and model. Keep the latest three completed turns verbatim when they fit and append the current question unchanged.
@@ -234,7 +234,7 @@ The following four implementation tickets are the local draft of the GitHub brea
 
 ### T20 — Add local structured personal memory
 
-**GitHub issue** Pending publication; implementation complete locally. **Prerequisites** None.
+**GitHub issue** [#21](https://github.com/partomo/FINDIQ/issues/21) (closed). **Prerequisites** None.
 
 - [x] Store supported profile values (name, birthday, field of study, and pet names) in one host-owned SQLite database. Repeated saves update a key rather than create duplicates.
 - [x] Recognize common English and Persian explicit save, recall, replacement, and forget phrasing from speech transcripts.
@@ -244,7 +244,7 @@ The following four implementation tickets are the local draft of the GitHub brea
 
 ### T21 — Confirm proposed personal facts before saving
 
-**GitHub issue** Pending publication; implementation complete locally. **Blocked by** T20.
+**GitHub issue** [#22](https://github.com/partomo/FINDIQ/issues/22) (closed). **Blocked by** [T20 / #21](https://github.com/partomo/FINDIQ/issues/21).
 
 - [x] Detect supported English and Persian personal facts in ordinary conversation and ask a spoken save-confirmation question.
 - [x] Save only after the next eligible affirmative response within 30 seconds. Keep proposal expiry independent of the listening window.
@@ -253,7 +253,7 @@ The following four implementation tickets are the local draft of the GitHub brea
 
 ### T22 — Add bounded local personal notes
 
-**GitHub issue** Pending publication; implementation complete locally. **Blocked by** T20.
+**GitHub issue** [#23](https://github.com/partomo/FINDIQ/issues/23) (closed). **Blocked by** [T20 / #21](https://github.com/partomo/FINDIQ/issues/21).
 
 - [x] Save explicit notes of up to 120 characters in the local SQLite store.
 - [x] List the latest three notes and remove a note by exact matching text.
