@@ -119,6 +119,8 @@ This mode uses ElevenLabs Realtime v1 Mini for speech recognition, turn-taking, 
 
 The generated `FINDIQ Mini Robot 1.3` voice is selected by default through `ELEVENLABS_VOICE_ID`. Set `ELEVENLABS_REALTIME_MODEL` to `eleven_realtime_v1_max` to choose the higher-capability model when it is available to your account. The application mints a short-lived session credential; the API key remains in `.env` and is not sent over the voice websocket.
 
+If startup reports `HTTP 401`, ElevenLabs has rejected the API key before opening a voice session. Create a fresh full API key in the ElevenLabs Developers settings, confirm it has the required API access, replace `ELEVENLABS_API_KEY` in `.env`, and restart. Do not paste the key into chat or commit it.
+
 ## Physical robot integration
 
 The selected board is an ESP32-S3 UNO with a 2.8-inch SPI TFT and touchscreen, a TTP223 touch sensor, a MAX9814 analog microphone and a MAX98357A amplifier. The bench firmware prints touch events and microphone levels over serial. Serial commands can display face states or play a test tone. Follow the illustrated guide for the pin assignments, power checks and assembly sequence. [Wiring and assembly](docs/hardware/README.md) · [Firmware configuration](firmware/platformio.ini)

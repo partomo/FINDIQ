@@ -215,9 +215,25 @@ def create_elevenlabs_realtime_secret(api_key: str, voice: str, model: str) -> s
         with urlopen(request, timeout=20) as response:
             result = json.load(response)
     except HTTPError as error:
+        if error.code == 401:
+            message = (
+                "ElevenLabs rejected ELEVENLABS_API_KEY (HTTP 401). The key is invalid, expired, "
+                "disabled, or incomplete. Create a fresh full API key and update it in .env."
+            )
+        elif error.code == 403:
+            message = (
+                "ElevenLabs denied access to Realtime (HTTP 403). Check the API key's endpoint "
+                "permissions, account access, and any IP allowlist."
+            )
+        elif error.code == 422:
+            message = (
+                "ElevenLabs rejected the Realtime session settings (HTTP 422). Check model "
+                "availability and voice configuration."
+            )
+        else:
+            message = f"Could not create an ElevenLabs Realtime session (HTTP {error.code})."
         raise RuntimeError(
-            f"Could not create an ElevenLabs Realtime session (HTTP {error.code}); "
-            "check API-key permissions and model availability."
+            f"{message} See ElevenLabs API key settings and Realtime model access."
         ) from error
     except (URLError, OSError, ValueError) as error:
         raise RuntimeError("Could not create an ElevenLabs Realtime session.") from error
