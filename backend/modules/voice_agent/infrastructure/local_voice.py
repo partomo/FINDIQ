@@ -75,8 +75,8 @@ SYSTEM_PROMPT = (
 )
 
 
-def prepare_speech_models(stt_model: str, voice: str) -> None:
-    """Fetch only the assets needed for the selected local speech models."""
+def prepare_speech_models(stt_model: str, voice: str, *, prepare_local_tts: bool = True) -> None:
+    """Fetch STT assets and, when selected, the local TTS assets."""
     for model in dict.fromkeys(("tiny", stt_model)):
         whisper_path = MODEL_DIR / "whisper" / model
         if not all((whisper_path / name).is_file() for name in WHISPER_FILES):
@@ -84,14 +84,17 @@ def prepare_speech_models(stt_model: str, voice: str) -> None:
             download_model(model, output_dir=str(whisper_path))
 
     for folder, repository, revision, files in LOCAL_MODELS:
+        if folder == "tiny-ava" and not prepare_local_tts:
+            continue
         path = MODEL_DIR / folder
         if not all((path / name).is_file() for name in files):
             snapshot_download(repository, revision=revision, local_dir=path, allow_patterns=files)
 
-    piper_cache = MODEL_DIR / "piper"
-    if not all((piper_cache / f"{voice}{suffix}").is_file() for suffix in PIPER_SUFFIXES):
-        piper_cache.mkdir(parents=True, exist_ok=True)
-        download_voice(voice, piper_cache)
+    if prepare_local_tts:
+        piper_cache = MODEL_DIR / "piper"
+        if not all((piper_cache / f"{voice}{suffix}").is_file() for suffix in PIPER_SUFFIXES):
+            piper_cache.mkdir(parents=True, exist_ok=True)
+            download_voice(voice, piper_cache)
 
 
 def _register_cuda_dll_directories() -> None:
@@ -323,7 +326,32 @@ def build_stt(stt_model: str, stt_device: str) -> BilingualSTT:
     return BilingualSTT(whisper_path, detector_path, shenava_path, selected_device, compute_type)
 
 
-def build_tts(voice: str, session_language: Callable[[], str]) -> BilingualTTS:
+def build_tts(
+    voice: str,
+    session_language: Callable[[], str],
+    *,
+    provider: str = "local",
+    elevenlabs_settings: tuple[str, str, str] | None = None,
+) -> FrameProcessor:
+    if provider == "elevenlabs":
+        if elevenlabs_settings is None:
+            raise RuntimeError("ElevenLabs settings are required for cloud speech synthesis.")
+        from pipecat.services.elevenlabs.dialogue.tts import ElevenLabsDialogueTTSService
+
+        api_key, voice_id, model = elevenlabs_settings
+        return ElevenLabsDialogueTTSService(
+            api_key=api_key,
+            sample_rate=SAMPLE_RATE_OUT,
+            settings=ElevenLabsDialogueTTSService.Settings(
+                voice=voice_id,
+                model=model,
+                apply_text_normalization="auto",
+            ),
+            text_transforms=[("*", strip_markdown), ("*", strip_spoken_symbols)],
+        )
+    if provider != "local":
+        raise ValueError(f"Unsupported TTS provider: {provider}")
+
     piper_cache = MODEL_DIR / "piper"
     tiny_ava_path = MODEL_DIR / "tiny-ava"
     require_assets(piper_cache, tuple(f"{voice}{suffix}" for suffix in PIPER_SUFFIXES))

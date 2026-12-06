@@ -239,7 +239,7 @@ The following four implementation tickets are tracked as child issues of product
 - [x] Store supported profile values (name, birthday, field of study, and pet names) in one host-owned SQLite database. Repeated saves update a key rather than create duplicates.
 - [x] Recognize common English and Persian explicit save, recall, replacement, and forget phrasing from speech transcripts.
 - [x] Validate values before writing; reject an invalid birthday without changing stored data.
-- [x] Answer memory operations from local templates and local speech synthesis. Do not send requests, recalled values, or confirmations to the language model.
+- [x] Answer memory operations from local templates and the selected speech-synthesis provider. Do not send requests, recalled values, or confirmations to the language model. When cloud TTS is selected, the rendered reply text is sent to that provider.
 - [x] Persist across host restarts; allow the database location to be configured. Keep the store distinct from RAM conversation context and do not archive transcripts.
 
 ### T21 — Confirm proposed personal facts before saving

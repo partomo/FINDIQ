@@ -13,6 +13,7 @@ from urllib.request import urlopen
 
 DEFAULT_OLLAMA_MODEL = "gemma3:4b"
 DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
+DEFAULT_ELEVENLABS_MODEL = "eleven_v4_turbo"
 GEMINI_KEY_FILE = Path(__file__).resolve().parents[1] / ".local" / "gemini-api-key"
 DEFAULT_MEMORY_PATH = Path(__file__).resolve().parents[1] / ".local" / "personal-memory.sqlite3"
 
@@ -26,7 +27,11 @@ def voice_id(value: str) -> str:
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--prepare", action="store_true", help="Download local STT and TTS assets.")
+    mode.add_argument(
+        "--prepare",
+        action="store_true",
+        help="Download local STT assets and the selected local TTS assets.",
+    )
     mode.add_argument("--list-devices", action="store_true", help="List local audio devices.")
     mode.add_argument("--robot", action="store_true", help="Serve the robot WebSocket endpoint.")
     parser.add_argument("--robot-bind", default="127.0.0.1", help="Robot host listen address.")
@@ -37,7 +42,18 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--stt-device", default="auto", choices=("auto", "cpu", "cuda"), help="Whisper compute device.")
     parser.add_argument("--llm-provider", default="ollama", choices=("ollama", "gemini"))
     parser.add_argument("--llm-model", help="Override the selected provider's default model.")
-    parser.add_argument("--voice", default="en_US-amy-medium", type=voice_id)
+    parser.add_argument(
+        "--tts-provider",
+        default="local",
+        choices=("local", "elevenlabs"),
+        help="Speech synthesis provider (default: local Piper and Tiny-Ava).",
+    )
+    parser.add_argument(
+        "--voice",
+        default="en_US-amy-medium",
+        type=voice_id,
+        help="Piper voice identifier for local TTS.",
+    )
     parser.add_argument("--ollama-port", default=11434, type=int, help="Port on 127.0.0.1.")
     parser.add_argument("--always-listen", action="store_true", help="Skip the wake phrase for testing.")
     parser.add_argument("--verbose", action="store_true", help="Show local pipeline debug logs.")
@@ -109,6 +125,22 @@ def load_gemini_api_key() -> str:
     return key
 
 
+def load_elevenlabs_settings() -> tuple[str, str, str]:
+    """Load credentials and model selection for cloud speech synthesis."""
+    api_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+    voice_id = os.environ.get("ELEVENLABS_VOICE_ID", "").strip()
+    model = os.environ.get("ELEVENLABS_MODEL", DEFAULT_ELEVENLABS_MODEL).strip()
+    required = {
+        "ELEVENLABS_API_KEY": api_key,
+        "ELEVENLABS_VOICE_ID": voice_id,
+        "ELEVENLABS_MODEL": model,
+    }
+    missing = [name for name, value in required.items() if not value]
+    if missing:
+        raise RuntimeError(f"Set {', '.join(missing)} to use ElevenLabs speech synthesis.")
+    return api_key, voice_id, model
+
+
 def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bool = False):
     ollama_url = f"http://127.0.0.1:{args.ollama_port}"
     gemini_api_key = None
@@ -118,6 +150,8 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
     else:
         llm_model = args.llm_model or DEFAULT_OLLAMA_MODEL
         check_ollama(ollama_url, llm_model)
+
+    elevenlabs_settings = load_elevenlabs_settings() if args.tts_provider == "elevenlabs" else None
 
     from backend.modules.voice_agent.infrastructure.local_voice import (
         assemble_voice_worker, build_llm_service, build_stt, build_tts,
@@ -137,7 +171,12 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
             transport,
             build_stt(args.stt_model, args.stt_device),
             build_llm_service(llm_model, ollama_url=ollama_url, gemini_api_key=gemini_api_key),
-            build_tts(args.voice, lambda: coordinator.language),
+            build_tts(
+                args.voice,
+                lambda: coordinator.language,
+                provider=args.tts_provider,
+                elevenlabs_settings=elevenlabs_settings,
+            ),
             coordinator,
             measure=args.measure,
             context_budget=context_budget,
@@ -195,8 +234,15 @@ def main() -> int:
         if args.prepare:
             from backend.modules.voice_agent.infrastructure.local_voice import prepare_speech_models
 
-            prepare_speech_models(args.stt_model, args.voice)
-            print("Local speech models are ready.")
+            prepare_speech_models(
+                args.stt_model,
+                args.voice,
+                prepare_local_tts=args.tts_provider == "local",
+            )
+            if args.tts_provider == "local":
+                print("Local speech models are ready.")
+            else:
+                print("Local speech-recognition models are ready.")
         elif args.robot:
             import uvicorn
 

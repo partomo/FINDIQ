@@ -2,11 +2,11 @@
 
 ## Product Boundary
 
-Fındıq is a local-first voice assistant with a laptop prototype and a planned ESP32-S3 robot. The laptop runs speech recognition, language-model inference, and speech synthesis. The board captures and plays audio, displays expressions, and reports touch input. Saba AI is a behavioral and feature reference. Its hardware choices and implementation are not assumed to be Fındıq's implementation.
+Fındıq is a local-first voice assistant with a laptop prototype and a planned ESP32-S3 robot. The laptop can run speech recognition, language-model inference, and speech synthesis locally, with explicit cloud options for language-model inference and speech synthesis. The board captures and plays audio, displays expressions, and reports touch input. Saba AI is a behavioral and feature reference. Its hardware choices and implementation are not assumed to be Fındıq's implementation.
 
 ## Current Runtime
 
-The current prototype is a Python command-line application. It runs a Pipecat pipeline over local microphone and speaker devices. Speech services and the Ollama language model run locally. A Gemini provider is available as an explicit online option. The current pipeline and its adapters live under `backend/modules/voice_agent/`.
+The current prototype is a Python command-line application. It runs a Pipecat pipeline over local microphone and speaker devices. Speech recognition and the default Ollama language model run locally. Gemini is an explicit online language-model option. Speech synthesis defaults to local Piper and Tiny-Ava, with ElevenLabs available as an explicit cloud option. The CLI selects the TTS provider independently from the language-model provider. The current pipeline and its adapters live under `backend/modules/voice_agent/`.
 
 The current code does not yet expose a FastAPI application or connect to the ESP32 board. The FastAPI host and board protocol belong to the physical-device integration stage. Keep the current runnable prototype usable while introducing those boundaries.
 
@@ -54,7 +54,7 @@ FastAPI routes and CLI commands translate external input and invoke application 
 
 Conversation context and its rolling summary remain in host process memory. Follow-up turns can use that context during the run, and restarting the host starts with an empty context. Compaction does not create a transcript archive.
 
-The `personal_memory` capability owns one local SQLite database containing only validated supported facts and short notes the owner chose to save. Its path defaults to `.local/personal-memory.sqlite3` and can be overridden at startup. Memory operations are recognized from the laptop transcript, answered with local templates and local speech synthesis, and bypass the language-model provider. Do not include stored values in ordinary model prompts. The database is local storage, not a secrets vault. Keep this capability off the unauthenticated robot network path; the first-release device connection has no user identity or authorization boundary.
+The `personal_memory` capability owns one local SQLite database containing only validated supported facts and short notes the owner chose to save. Its path defaults to `.local/personal-memory.sqlite3` and can be overridden at startup. Memory operations are recognized from the laptop transcript, answered with local templates, and bypass the language-model provider. Speech uses the selected TTS provider; with ElevenLabs selected, the spoken reply text is sent to that provider. Do not include stored values in ordinary model prompts. The database is local storage, not a secrets vault. Keep this capability off the unauthenticated robot network path; the first-release device connection has no user identity or authorization boundary.
 
 Each module owns writes to its data. Cross-module behavior goes through an application interface or an event. The host remains a single-process modular monolith with one database for the `personal_memory` capability; do not create a database per module.
 

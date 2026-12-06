@@ -1,13 +1,13 @@
 # Fındıq
 
-Fındıq (فندق) is a Persian and English voice assistant. You can try it with just a laptop, microphone and speaker. The laptop recognizes speech, generates a reply with Ollama and reads it aloud. Once the dependencies and models are installed, this path can run offline. Gemini is an optional online provider.
+Fındıq (فندق) is a Persian and English voice assistant. You can try it with just a laptop, microphone and speaker. The laptop recognizes speech, generates a reply with Ollama and reads it aloud. With local speech synthesis, this path can run offline once the dependencies and models are installed. Gemini is an optional online language model, and ElevenLabs is an optional online speech provider.
 
 The same Python application can host a robot over the local network. The ESP32-S3 firmware in this repository currently provides bench diagnostics for the display, touch inputs, microphone and amplifier. A complete conversation through the assembled robot is a release milestone. [Hardware assembly guide](docs/hardware/README.md) · [Task plan](docs/TASKS.md)
 
 ## Features
 
 - **Bilingual speech.** Silero detects speech boundaries. Whisper Tiny identifies the language on each turn. Confident Persian speech goes to Shenava Rizeh, while Faster Whisper handles English and uncertain detections.
-- **Spoken replies.** Tiny-Ava Parisa is the Persian voice, with slower and slightly higher-pitched settings. Piper Amy remains the default English voice, and Tiny-Ava handles segments containing both Persian and Latin letters.
+- **Spoken replies.** Local speech uses Tiny-Ava Parisa for Persian and mixed-script text, and Piper Amy for English. Select ElevenLabs for cloud speech synthesis in Persian and English.
 - **Current date and time.** Ask for today's date or the current time; Fındıq answers locally from the host clock in the `Asia/Tehran` time zone, using the Jalali calendar in Persian.
 - **Flexible wake phrases.** Start with Fındıq's name, or use a greeting such as “hey”, “hi”, “hello”, “how are you”, “what's up”, “good morning”, “are you there?”, “wake up”, “سلام” or “درود”. A greeting by itself opens the listening window; add a request after it to send both in one utterance. After playback ends, you have 30 seconds to start a follow-up. Conversation context stays in memory for the session; older turns are summarized automatically when the estimated context budget is reached.
 - **Personal memory.** Explicitly save supported profile facts or short notes by voice. Fındıq stores them in a local SQLite file, answers recall requests without sending them to the language model, and can ask before saving a supported fact mentioned in conversation.
@@ -19,7 +19,7 @@ For the laptop walkthrough, use Windows PowerShell, Python 3.11 (the version use
 
 ## Installation and first run
 
-From the repository root, create a virtual environment and prepare the speech models. `--prepare` downloads the assets into `.local/models/`.
+From the repository root, create a virtual environment and prepare the local speech models. `--prepare` downloads the assets into `.local/models/`.
 
 ```powershell
 python -m venv .venv
@@ -60,7 +60,7 @@ $env:OLLAMA_NO_CLOUD = '1'
 
 Use a clear command such as “Remember that my birthday is May 2” to save a supported fact immediately. If you mention a supported fact without a remember command, Fındıq asks before saving it; answer “yes” within 30 seconds. Ask “What is my birthday?” to recall it or say “Forget my birthday” to remove it. Personal memory commands also accept common Persian phrasing.
 
-Save notes with “Save a note: call the dentist”, list the latest three with “List my notes”, and remove one with “Delete note: call the dentist”. Facts and notes persist in the local SQLite file; recognized memory operations do not go to the language-model provider. The store is available in laptop mode only.
+Save notes with “Save a note: call the dentist”, list the latest three with “List my notes”, and remove one with “Delete note: call the dentist”. Facts and notes persist in the local SQLite file; recognized memory operations bypass the language-model provider. Their spoken replies use the selected TTS provider, so ElevenLabs receives reply text when cloud TTS is selected. The store is available in laptop mode only.
 
 ## Configuration
 
@@ -70,21 +70,35 @@ Pass options to `backend.main` when you start it. Use `--help` for the full list
 | --- | --- | --- |
 | Microphone and speaker | System audio devices | Run `--list-devices`, then pass the reported indexes with `--input-device` and `--output-device`. |
 | Language model | Ollama, `gemma3:4b`, on `127.0.0.1:11434` | Pull a different Ollama model and pass its name with `--llm-model`. Use `--ollama-port` if your service runs on a different port. |
+| Speech synthesis | Local Piper and Tiny-Ava | Choose `--tts-provider local` (default) or `--tts-provider elevenlabs`. The language-model provider is configured independently. |
 | Whisper transcription model | `small` | Choose `tiny`, `base`, `small` or `medium` with `--stt-model`. Pass the same choice to `--prepare` and to the running assistant. |
 | Whisper device | `auto` | `--stt-device cpu` forces CPU. `--stt-device cuda` requires an NVIDIA GPU with CUDA 12 cuBLAS and cuDNN 9 runtime libraries available. On Windows, the application registers the CUDA DLL directories before initializing Whisper. |
 | English voice | `en_US-amy-medium` | Pass the same Piper voice identifier with `--voice` during preparation and at startup. |
 | Conversation context budget | 2,400 estimated units for Ollama; 6,000 for Gemini | Pass `--context-budget` to override the selected provider's default. Recent complete turns stay verbatim, and the current request is never rewritten. |
 | Personal memory database | `.local/personal-memory.sqlite3` | Pass `--memory-path` to choose another local SQLite file. Personal memory is available in laptop mode and is not exposed through the robot connection. |
-| Persian voice | Tiny-Ava Parisa | Runs at a calmer rate with a slight pitch increase; downloaded automatically during `--prepare`. |
+| Local Persian voice | Tiny-Ava Parisa | Runs at a calmer rate with a slight pitch increase; downloaded by `--prepare --tts-provider local`. |
+| ElevenLabs voice | Required in cloud mode | Set `ELEVENLABS_VOICE_ID` to a voice available to your API plan. The default model is `eleven_v4_turbo`; override it with `ELEVENLABS_MODEL`. |
 | Wake phrase and diagnostics | Wake phrase enabled | Use `--always-listen` to bypass the wake phrase on the laptop, `--verbose` for routing logs, or `--measure` for per-turn timing. |
 
 ### Run with Gemini
 
-Install the same speech dependencies and assets. Set `GEMINI_API_KEY` in the environment or put the key in the Git-ignored file `.local/gemini-api-key`. The environment variable takes precedence. The program defaults to `gemini-3.1-flash-lite` for this provider and accepts a different model via `--llm-model`. Gemini receives the transcript and conversation context over the internet. Audio capture, transcription and synthesis stay local.
+Install the same speech dependencies and assets. Set `GEMINI_API_KEY` in the environment or put the key in the Git-ignored file `.local/gemini-api-key`. The environment variable takes precedence. The program defaults to `gemini-3.1-flash-lite` for this provider and accepts a different model via `--llm-model`. Gemini receives the transcript and conversation context over the internet. Audio capture and transcription stay on the host. Speech synthesis follows `--tts-provider`.
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 -m backend.main --llm-provider gemini
 ```
+
+### Run with ElevenLabs speech
+
+Set an API key and a voice ID available to your plan. In Free accounts, Voice Library voices are not available through the API. ElevenLabs receives the text being spoken; audio capture and transcription remain on the host. Cloud synthesis requires an internet connection and usage is subject to your account limits.
+
+```powershell
+$env:ELEVENLABS_API_KEY = 'your-api-key'
+$env:ELEVENLABS_VOICE_ID = 'your-voice-id'
+\.venv\Scripts\python.exe -X utf8 -m backend.main --tts-provider elevenlabs
+```
+
+The LLM selection remains independent. For example, add `--llm-provider gemini` to use Gemini for replies and ElevenLabs for speech. To switch back to local synthesis, run with `--tts-provider local`; if local speech assets are missing, prepare them with `--prepare --tts-provider local`.
 
 ## Physical robot integration
 
