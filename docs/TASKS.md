@@ -224,38 +224,38 @@ The following four implementation tickets are the local draft of the GitHub brea
 
 ### T19 — Compact long-running conversation context
 
-**GitHub issue** Pending publication. **Prerequisites** None.
+**GitHub issue** Pending publication; implementation complete locally. **Prerequisites** None.
 
-- [ ] Before each model turn, estimate context size and send it unchanged while below the configured budget.
-- [ ] Above budget, summarize older turns with the selected provider and model. Keep the latest three completed turns verbatim when they fit and append the current question unchanged.
-- [ ] Default to 2,400 estimated units for Ollama and 6,000 for Gemini. Allow an owner override.
-- [ ] On summary failure, use a bounded history excerpt and keep recent turns that fit. Reject an oversized current question with a spoken retry prompt without sending or rewriting it.
-- [ ] Keep context and summary in RAM only; host restart begins an empty conversation.
+- [x] Before each model turn, estimate context size and send it unchanged while below the configured budget.
+- [x] Above budget, summarize older turns with the selected provider and model. Keep the latest three completed turns verbatim when they fit and append the current question unchanged.
+- [x] Default to 2,400 estimated units for Ollama and 6,000 for Gemini. Allow an owner override.
+- [x] On summary failure, use a bounded history excerpt and keep recent turns that fit. Reject an oversized current question with a spoken retry prompt without sending or rewriting it.
+- [x] Keep context and summary in RAM only; host restart begins an empty conversation.
 
 ### T20 — Add local structured personal memory
 
-**GitHub issue** Pending publication. **Prerequisites** None.
+**GitHub issue** Pending publication; implementation complete locally. **Prerequisites** None.
 
-- [ ] Store supported profile values (name, birthday, field of study, and pet names) in one host-owned SQLite database. Repeated saves update a key rather than create duplicates.
-- [ ] Recognize common English and Persian explicit save, recall, replacement, and forget phrasing from speech transcripts.
-- [ ] Validate values before writing; reject an invalid birthday without changing stored data.
-- [ ] Answer memory operations from local templates and local speech synthesis. Do not send requests, recalled values, or confirmations to the language model.
-- [ ] Persist across host restarts; allow the database location to be configured. Keep the store distinct from RAM conversation context and do not archive transcripts.
+- [x] Store supported profile values (name, birthday, field of study, and pet names) in one host-owned SQLite database. Repeated saves update a key rather than create duplicates.
+- [x] Recognize common English and Persian explicit save, recall, replacement, and forget phrasing from speech transcripts.
+- [x] Validate values before writing; reject an invalid birthday without changing stored data.
+- [x] Answer memory operations from local templates and local speech synthesis. Do not send requests, recalled values, or confirmations to the language model.
+- [x] Persist across host restarts; allow the database location to be configured. Keep the store distinct from RAM conversation context and do not archive transcripts.
 
 ### T21 — Confirm proposed personal facts before saving
 
-**GitHub issue** Pending publication. **Blocked by** T20.
+**GitHub issue** Pending publication; implementation complete locally. **Blocked by** T20.
 
-- [ ] Detect supported English and Persian personal facts in ordinary conversation and ask a spoken save-confirmation question.
-- [ ] Save only after the next eligible affirmative response within 30 seconds. Keep proposal expiry independent of the listening window.
-- [ ] Clear a proposal after refusal, expiry, an unrelated turn, or an invalid value; an unrelated “yes” must never approve it.
-- [ ] Keep proposal, confirmation, and stored values out of language-model requests.
+- [x] Detect supported English and Persian personal facts in ordinary conversation and ask a spoken save-confirmation question.
+- [x] Save only after the next eligible affirmative response within 30 seconds. Keep proposal expiry independent of the listening window.
+- [x] Clear a proposal after refusal, expiry, an unrelated turn, or an invalid value; an unrelated “yes” must never approve it.
+- [x] Keep proposal, confirmation, and stored values out of language-model requests.
 
 ### T22 — Add bounded local personal notes
 
-**GitHub issue** Pending publication. **Blocked by** T20.
+**GitHub issue** Pending publication; implementation complete locally. **Blocked by** T20.
 
-- [ ] Save explicit notes of up to 120 characters in the local SQLite store.
-- [ ] List the latest three notes and remove a note by exact matching text.
-- [ ] Recognize common English and Persian save, list, and delete phrasing.
-- [ ] Speak local-template responses without sending note text to the language model. Reject over-limit notes without writing them.
+- [x] Save explicit notes of up to 120 characters in the local SQLite store.
+- [x] List the latest three notes and remove a note by exact matching text.
+- [x] Recognize common English and Persian save, list, and delete phrasing.
+- [x] Speak local-template responses without sending note text to the language model. Reject over-limit notes without writing them.
