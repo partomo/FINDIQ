@@ -14,6 +14,7 @@ from urllib.request import urlopen
 DEFAULT_OLLAMA_MODEL = "gemma3:4b"
 DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
 DEFAULT_ELEVENLABS_MODEL = "eleven_v4_turbo"
+DEFAULT_ELEVENLABS_VOICE_ID = "hlXrmbDUItThFBI4RWmQ"
 GEMINI_KEY_FILE = Path(__file__).resolve().parents[1] / ".local" / "gemini-api-key"
 DEFAULT_MEMORY_PATH = Path(__file__).resolve().parents[1] / ".local" / "personal-memory.sqlite3"
 
@@ -128,11 +129,10 @@ def load_gemini_api_key() -> str:
 def load_elevenlabs_settings() -> tuple[str, str, str]:
     """Load credentials and model selection for cloud speech synthesis."""
     api_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
-    voice_id = os.environ.get("ELEVENLABS_VOICE_ID", "").strip()
+    voice_id = os.environ.get("ELEVENLABS_VOICE_ID", DEFAULT_ELEVENLABS_VOICE_ID).strip()
     model = os.environ.get("ELEVENLABS_MODEL", DEFAULT_ELEVENLABS_MODEL).strip()
     required = {
         "ELEVENLABS_API_KEY": api_key,
-        "ELEVENLABS_VOICE_ID": voice_id,
         "ELEVENLABS_MODEL": model,
     }
     missing = [name for name, value in required.items() if not value]
