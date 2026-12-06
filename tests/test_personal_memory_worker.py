@@ -1,0 +1,108 @@
+import sys
+import tempfile
+import unittest
+from contextlib import ExitStack
+from pathlib import Path
+from unittest.mock import patch
+
+from backend import main
+from backend.modules.personal_memory.application.assistant import PersonalMemoryAssistant
+from backend.modules.personal_memory.domain.facts import MemoryField
+from backend.modules.personal_memory.infrastructure.sqlite_repository import SQLitePersonalMemoryRepository
+from voice_worker_harness import LaptopVoiceSession
+
+
+class PersonalMemoryWorkerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_explicit_facts_are_local_persistent_replaceable_and_validated(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            database = Path(temporary_directory) / "memory.sqlite3"
+            repository = SQLitePersonalMemoryRepository(database)
+            session = await LaptopVoiceSession.start(PersonalMemoryAssistant(repository))
+            try:
+                saved = await session.say("Remember that my name is Alice")
+                self.assertIn("Alice", saved)
+                self.assertTrue(session.model.requests.empty())
+
+                recalled = await session.say("What is my name?")
+                self.assertIn("Alice", recalled)
+                self.assertTrue(session.model.requests.empty())
+
+                replaced = await session.say("Change my name to Bob")
+                self.assertIn("Bob", replaced)
+                self.assertEqual(repository.get_fact(MemoryField.NAME), "Bob")
+                self.assertTrue(session.model.requests.empty())
+
+                invalid_birthday = await session.say("Remember that my birthday is February 30")
+                self.assertIn("valid birthday", invalid_birthday)
+                self.assertIsNone(repository.get_fact(MemoryField.BIRTHDAY))
+
+                birthday_saved = await session.say("Remember that my birthday is May 2")
+                self.assertIn("May 2", birthday_saved)
+                invalid_replacement = await session.say("Change my birthday to February 30")
+                self.assertIn("valid birthday", invalid_replacement)
+                self.assertEqual(repository.get_fact(MemoryField.BIRTHDAY), "May 2")
+
+                major_saved = await session.say("Remember that my field of study is robotics")
+                self.assertIn("robotics", major_saved)
+                major_recalled = await session.say("What is my field of study?")
+                self.assertIn("robotics", major_recalled)
+                major_replaced = await session.say("Change my major to design")
+                self.assertIn("design", major_replaced)
+                self.assertEqual(repository.get_fact(MemoryField.FIELD_OF_STUDY), "design")
+                await session.say("Forget my major")
+                self.assertIsNone(repository.get_fact(MemoryField.FIELD_OF_STUDY))
+
+                pet_saved = await session.say("Remember that my dog's name is Rex")
+                self.assertIn("Rex", pet_saved)
+                pet_recalled = await session.say("What is my dog's name?")
+                self.assertIn("Rex", pet_recalled)
+                pet_replaced = await session.say("Change my dog's name to Rover")
+                self.assertIn("Rover", pet_replaced)
+                self.assertEqual(repository.get_fact(MemoryField.PET_NAMES), "Rover")
+                await session.say("Forget my dog's name")
+                self.assertIsNone(repository.get_fact(MemoryField.PET_NAMES))
+                self.assertTrue(session.model.requests.empty())
+            finally:
+                await session.stop()
+
+            reopened = SQLitePersonalMemoryRepository(database)
+            self.assertEqual(reopened.get_fact(MemoryField.NAME), "Bob")
+            restored_session = await LaptopVoiceSession.start(PersonalMemoryAssistant(reopened))
+            try:
+                restored = await restored_session.say("What is my name?")
+                self.assertIn("Bob", restored)
+                self.assertTrue(restored_session.model.requests.empty())
+
+                forgotten = await restored_session.say("Forget my name")
+                self.assertIn("forgot", forgotten)
+                self.assertIsNone(reopened.get_fact(MemoryField.NAME))
+                self.assertTrue(restored_session.model.requests.empty())
+            finally:
+                await restored_session.stop()
+
+    def test_cli_memory_path_configures_laptop_store_and_leaves_robot_store_disabled(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            database = Path(temporary_directory) / "configured-memory.sqlite3"
+            with ExitStack() as patches:
+                patches.enter_context(patch.object(sys, "argv", ["findiq", "--memory-path", str(database)]))
+                patches.enter_context(patch("backend.main.check_ollama"))
+                patches.enter_context(patch("backend.modules.voice_agent.infrastructure.local_voice.build_stt"))
+                patches.enter_context(patch("backend.modules.voice_agent.infrastructure.local_voice.build_tts"))
+                patches.enter_context(
+                    patch("backend.modules.voice_agent.infrastructure.local_voice.build_llm_service")
+                )
+                assemble = patches.enter_context(
+                    patch("backend.modules.voice_agent.infrastructure.local_voice.assemble_voice_worker")
+                )
+                build_worker = main.voice_worker_factory(main.parse_arguments(), enable_personal_memory=True)
+                build_worker(object(), object())
+                personal_memory = assemble.call_args.kwargs["personal_memory"]
+                personal_memory.handle("Remember that my name is Ada", "en")
+
+                reopened = SQLitePersonalMemoryRepository(database)
+                self.assertEqual(reopened.get_fact(MemoryField.NAME), "Ada")
+
+                robot_build_worker = main.voice_worker_factory(main.parse_arguments())
+                robot_build_worker(object(), object())
+                self.assertIsNone(assemble.call_args.kwargs["personal_memory"])
+

@@ -144,6 +144,11 @@ class PersonalMemoryAssistant:
 
         explicit, fact_text = _strip_explicit_prefix(text)
         update_fact = _extract_update_fact(fact_text)
+        if not explicit and not update_fact:
+            field_reply = self._handle_field_request(text, language)
+            if field_reply is not None:
+                return field_reply
+
         if update_fact:
             explicit = True
             candidate = update_fact
@@ -159,23 +164,25 @@ class PersonalMemoryAssistant:
             self._pending = PendingFact(fact, language, self._clock() + PROPOSAL_SECONDS)
             return _proposal_reply(fact, language)
 
-        field = _requested_field(text)
-        if field:
-            if _is_forget_command(text):
-                if self._repository.forget_fact(field):
-                    return MemoryReply(
-                        f"اطلاعات { _field_label(field, 'fa') } را فراموش کردم."
-                        if language == "fa"
-                        else f"I forgot your {_field_label(field, 'en')}.",
-                        language,
-                    )
-                return _missing_fact_reply(field, language)
-            value = self._repository.get_fact(field)
-            if value is None:
-                return _missing_fact_reply(field, language)
-            return _recalled_reply(field, value, language)
-
         return None
+
+    def _handle_field_request(self, text: str, language: str) -> MemoryReply | None:
+        field = _requested_field(text)
+        if field is None:
+            return None
+        if _is_forget_command(text):
+            if self._repository.forget_fact(field):
+                return MemoryReply(
+                    f"اطلاعات { _field_label(field, 'fa') } را فراموش کردم."
+                    if language == "fa"
+                    else f"I forgot your {_field_label(field, 'en')}.",
+                    language,
+                )
+            return _missing_fact_reply(field, language)
+        value = self._repository.get_fact(field)
+        if value is None:
+            return _missing_fact_reply(field, language)
+        return _recalled_reply(field, value, language)
 
     def _handle_note_command(self, text: str, language: str) -> MemoryReply | None:
         save_match = re.match(
