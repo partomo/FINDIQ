@@ -8,7 +8,8 @@ The same Python application can host a robot over the local network. The ESP32-S
 
 - **Bilingual speech.** Silero detects speech boundaries. Whisper Tiny identifies the language on each turn. Confident Persian speech goes to Shenava Rizeh, while Faster Whisper handles English and uncertain detections.
 - **Spoken replies.** Tiny-Ava Parisa is the Persian voice, with slower and slightly higher-pitched settings. Piper Amy remains the default English voice, and Tiny-Ava handles segments containing both Persian and Latin letters.
-- **Follow-up questions.** Say the wake phrase on its own or include the question in the same utterance. After playback ends, you have 30 seconds to start a follow-up. Conversation context stays in memory for the session; older turns are summarized automatically when the estimated context budget is reached.
+- **Current date and time.** Ask for today's date or the current time; Fındıq answers locally from the host clock in the `Asia/Tehran` time zone, using the Jalali calendar in Persian.
+- **Flexible wake phrases.** Start with Fındıq's name, or use a greeting such as “hey”, “hi”, “hello”, “how are you”, “what's up”, “good morning”, “are you there?”, “wake up”, “سلام” or “درود”. A greeting by itself opens the listening window; add a request after it to send both in one utterance. After playback ends, you have 30 seconds to start a follow-up. Conversation context stays in memory for the session; older turns are summarized automatically when the estimated context budget is reached.
 - **Personal memory.** Explicitly save supported profile facts or short notes by voice. Fındıq stores them in a local SQLite file, answers recall requests without sending them to the language model, and can ask before saving a supported fact mentioned in conversation.
 - **Robot host.** FastAPI accepts one compatible robot at a time. Local Python controls read device telemetry, adjust volume and request a restart.
 
@@ -51,6 +52,8 @@ $env:OLLAMA_NO_CLOUD = '1'
 | “فندق، یه لطیفه بگو.” | Fındıq processes the question in the same utterance and speaks its reply. |
 | “یکی دیگه بگو.” | Start speaking within 30 seconds of the end of playback. The assistant receives the follow-up with the earlier conversation in context. |
 | “Fandog, tell me a joke.” | This starts an English turn, including after the listening window expires. |
+| “Hey, tell me a joke.” or “سلام، یه لطیفه بگو.” | A supported greeting also opens an English or Persian turn. |
+| “امروز چه تاریخی هست؟” or “الان ساعت چنده؟” | The host clock gives the current Jalali date or Tehran time without asking the language model. |
 | “Fandog” on its own | On the laptop, wait for “Yes, I'm listening.” and then ask your question. |
 
 ### Personal memory

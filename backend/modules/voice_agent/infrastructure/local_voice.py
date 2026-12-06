@@ -41,6 +41,7 @@ from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 from pipecat.utils.text.transforms import strip_markdown
 from piper.download_voices import download_voice
 
+from backend.modules.voice_agent.application.current_datetime import CurrentDateTimeAssistant
 from backend.modules.voice_agent.application.turns import Acknowledge, SpeechStart, SubmitRequest, TurnCoordinator
 from backend.modules.voice_agent.infrastructure.context_compaction import ConversationContextCompactor
 from backend.modules.voice_agent.infrastructure.bilingual_stt import BilingualSTT
@@ -195,11 +196,13 @@ class ConversationGate(FrameProcessor):
         coordinator: TurnCoordinator,
         compactor: ConversationContextCompactor,
         personal_memory: PersonalMemoryAssistant | None = None,
+        current_datetime: CurrentDateTimeAssistant | None = None,
     ):
         super().__init__()
         self.coordinator = coordinator
         self.compactor = compactor
         self.personal_memory = personal_memory
+        self.current_datetime = current_datetime or CurrentDateTimeAssistant()
         self._speech_start: SpeechStart | None = None
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
@@ -218,6 +221,10 @@ class ConversationGate(FrameProcessor):
                     if reply:
                         await self.push_frame(TTSSpeakFrame(reply.text, append_to_context=False))
                         return
+                reply = self.current_datetime.handle(decision.text, self.coordinator.language)
+                if reply:
+                    await self.push_frame(TTSSpeakFrame(reply, append_to_context=False))
+                    return
                 if not await self.compactor.prepare_request(decision.text):
                     if self.coordinator.prepare_retry_prompt(decision.turn_id):
                         prompt = (
