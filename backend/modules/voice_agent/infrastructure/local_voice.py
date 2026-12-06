@@ -35,6 +35,8 @@ from pipecat.processors.audio.vad_processor import VADProcessor
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.services.ollama.llm import OLLamaLLMService
 from pipecat.services.openai.llm import OpenAILLMService
+from pipecat.services.openai.realtime import events as realtime_events
+from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
 from pipecat.transcriptions.language import Language
 from pipecat.transports.base_transport import BaseTransport
 from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
@@ -72,6 +74,10 @@ SYSTEM_PROMPT = (
     "Do not use Markdown or emoji in ordinary replies. If a request is unclear, ask one short "
     "clarifying question. You are currently a conversational companion; do not claim to perform "
     "actions outside this conversation."
+)
+REALTIME_SYSTEM_PROMPT = (
+    f"{SYSTEM_PROMPT} You do not have access to persistent personal memory or the host clock. "
+    "Do not claim that information was saved permanently or can be recalled after this conversation."
 )
 
 
@@ -308,6 +314,40 @@ def build_llm_service(
     )
 
 
+def build_elevenlabs_realtime_service(
+    client_secret: str,
+    *,
+    voice: str,
+    model: str,
+) -> OpenAIRealtimeLLMService:
+    """Build ElevenLabs Realtime through its OpenAI-compatible websocket API."""
+    session = realtime_events.SessionProperties(
+        type="realtime",
+        model=model,
+        instructions=REALTIME_SYSTEM_PROMPT,
+        output_modalities=["audio"],
+        audio=realtime_events.AudioConfiguration(
+            input=realtime_events.AudioInput(
+                format=realtime_events.PCMAudioFormat(),
+                turn_detection=realtime_events.SemanticTurnDetection(eagerness="medium"),
+            ),
+            output=realtime_events.AudioOutput(
+                format=realtime_events.PCMAudioFormat(),
+                voice=voice,
+            ),
+        ),
+    )
+    return OpenAIRealtimeLLMService(
+        api_key=client_secret,
+        base_url="wss://api.elevenlabs.io/v1/convai/realtime",
+        settings=OpenAIRealtimeLLMService.Settings(
+            model=model,
+            system_instruction=REALTIME_SYSTEM_PROMPT,
+            session_properties=session,
+        ),
+    )
+
+
 def require_assets(folder: Path, filenames: tuple[str, ...]) -> None:
     for filename in filenames:
         if not (folder / filename).is_file():
@@ -422,6 +462,32 @@ def assemble_voice_worker(
         coordinator.service_failed(coordinator.turn_id)
 
     return worker
+
+
+def assemble_elevenlabs_realtime_worker(
+    transport: BaseTransport,
+    realtime: OpenAIRealtimeLLMService,
+    *,
+    measure: bool = False,
+) -> PipelineWorker:
+    """Build a laptop worker whose Realtime model owns speech, turns, and replies."""
+    pipeline = Pipeline(
+        [
+            transport.input(),
+            realtime,
+            transport.output(),
+        ]
+    )
+    return PipelineWorker(
+        pipeline,
+        observers=[TurnTimingObserver()] if measure else None,
+        enable_rtvi=False,
+        idle_timeout_secs=None,
+        params=PipelineParams(
+            audio_in_sample_rate=SAMPLE_RATE_IN,
+            audio_out_sample_rate=SAMPLE_RATE_OUT,
+        ),
+    )
 
 
 def build_voice_worker(

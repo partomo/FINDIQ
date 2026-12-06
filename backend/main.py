@@ -7,13 +7,14 @@ import os
 import re
 import sys
 from pathlib import Path
-from urllib.error import URLError
-from urllib.request import urlopen
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 
 DEFAULT_OLLAMA_MODEL = "gemma3:4b"
 DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
 DEFAULT_ELEVENLABS_MODEL = "eleven_v4_turbo"
+DEFAULT_ELEVENLABS_REALTIME_MODEL = "eleven_realtime_v1_mini"
 DEFAULT_ELEVENLABS_VOICE_ID = "qPeipVnkS6aoQaI46B3h"
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 GEMINI_KEY_FILE = Path(__file__).resolve().parents[1] / ".local" / "gemini-api-key"
@@ -32,7 +33,7 @@ def parse_arguments() -> argparse.Namespace:
     mode.add_argument(
         "--prepare",
         action="store_true",
-        help="Download local STT assets and the selected local TTS assets.",
+        help="Download speech assets required by the selected voice mode.",
     )
     mode.add_argument("--list-devices", action="store_true", help="List local audio devices.")
     mode.add_argument("--robot", action="store_true", help="Serve the robot WebSocket endpoint.")
@@ -42,6 +43,12 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--output-device", type=int, help="Output device index from --list-devices.")
     parser.add_argument("--stt-model", default="small", choices=("tiny", "base", "small", "medium"))
     parser.add_argument("--stt-device", default="auto", choices=("auto", "cpu", "cuda"), help="Whisper compute device.")
+    parser.add_argument(
+        "--voice-mode",
+        default="pipeline",
+        choices=("pipeline", "elevenlabs-realtime"),
+        help="Choose the local pipeline or ElevenLabs' cloud voice agent (streams microphone audio).",
+    )
     parser.add_argument("--llm-provider", default="ollama", choices=("ollama", "gemini"))
     parser.add_argument("--llm-model", help="Override the selected provider's default model.")
     parser.add_argument(
@@ -163,7 +170,88 @@ def load_elevenlabs_settings() -> tuple[str, str, str]:
     return api_key, voice_id, model
 
 
+def load_elevenlabs_realtime_settings() -> tuple[str, str, str]:
+    """Load settings for ElevenLabs' end-to-end realtime voice agent."""
+    api_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+    voice = os.environ.get("ELEVENLABS_VOICE_ID", DEFAULT_ELEVENLABS_VOICE_ID).strip()
+    model = os.environ.get("ELEVENLABS_REALTIME_MODEL", DEFAULT_ELEVENLABS_REALTIME_MODEL).strip()
+    if not api_key:
+        raise RuntimeError("Set ELEVENLABS_API_KEY to use ElevenLabs Realtime.")
+    if not voice:
+        raise RuntimeError("Set ELEVENLABS_VOICE_ID to use ElevenLabs Realtime.")
+    if not model:
+        raise RuntimeError("Set ELEVENLABS_REALTIME_MODEL to use ElevenLabs Realtime.")
+    return api_key, voice, model
+
+
+def create_elevenlabs_realtime_secret(api_key: str, voice: str, model: str) -> str:
+    """Mint a short-lived credential for the ElevenLabs Realtime websocket."""
+    from backend.modules.voice_agent.infrastructure.local_voice import REALTIME_SYSTEM_PROMPT
+
+    payload = {
+        "session": {
+            "type": "realtime",
+            "model": model,
+            "instructions": REALTIME_SYSTEM_PROMPT,
+            "output_modalities": ["audio"],
+            "audio": {
+                "input": {
+                    "format": {"type": "audio/pcm", "rate": 24000},
+                    "turn_detection": {"type": "semantic_vad", "eagerness": "medium"},
+                },
+                "output": {"format": {"type": "audio/pcm"}, "voice": voice},
+            },
+            "max_duration_seconds": 600,
+        },
+        "expires_after": {"anchor": "created_at", "seconds": 600},
+    }
+    request = Request(
+        "https://api.elevenlabs.io/v1/convai/realtime/client_secrets",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "xi-api-key": api_key},
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=20) as response:
+            result = json.load(response)
+    except HTTPError as error:
+        raise RuntimeError(
+            f"Could not create an ElevenLabs Realtime session (HTTP {error.code}); "
+            "check API-key permissions and model availability."
+        ) from error
+    except (URLError, OSError, ValueError) as error:
+        raise RuntimeError("Could not create an ElevenLabs Realtime session.") from error
+    secret = result.get("value") if isinstance(result, dict) else None
+    if not isinstance(secret, str) or not secret:
+        raise RuntimeError("ElevenLabs Realtime returned an invalid session credential.")
+    return secret
+
+
 def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bool = False):
+    if args.voice_mode == "elevenlabs-realtime":
+        if args.robot:
+            raise RuntimeError("ElevenLabs Realtime is currently available in laptop mode only.")
+        if args.llm_provider != "ollama" or args.llm_model or args.tts_provider != "local":
+            raise RuntimeError(
+                "ElevenLabs Realtime supplies its own language model and speech services; "
+                "remove --llm-provider, --llm-model, and --tts-provider overrides."
+            )
+        _api_key, voice, model = load_elevenlabs_realtime_settings()
+        client_secret = create_elevenlabs_realtime_secret(_api_key, voice, model)
+        from backend.modules.voice_agent.infrastructure.local_voice import (
+            assemble_elevenlabs_realtime_worker,
+            build_elevenlabs_realtime_service,
+        )
+
+        def build_realtime_worker(transport, _coordinator):
+            return assemble_elevenlabs_realtime_worker(
+                transport,
+                build_elevenlabs_realtime_service(client_secret, voice=voice, model=model),
+                measure=args.measure,
+            )
+
+        return build_realtime_worker
+
     ollama_url = f"http://127.0.0.1:{args.ollama_port}"
     gemini_api_key = None
     if args.llm_provider == "gemini":
@@ -228,7 +316,13 @@ async def run_voice(args: argparse.Namespace) -> None:
 
     @worker.event_handler("on_pipeline_started")
     async def on_pipeline_started(_worker, _frame):
-        if args.always_listen:
+        if args.voice_mode == "elevenlabs-realtime":
+            print(
+                "ElevenLabs Realtime is ready. Microphone audio is streamed to ElevenLabs; "
+                "local wake phrase and personal memory are disabled. Ctrl+C to stop.",
+                flush=True,
+            )
+        elif args.always_listen:
             print("Fındıq is ready. Speak Persian or English. Ctrl+C to stop.", flush=True)
         else:
             print(
@@ -255,17 +349,20 @@ def main() -> int:
         logger.remove()
         logger.add(sys.stderr, level="DEBUG" if args.verbose else "WARNING")
         if args.prepare:
-            from backend.modules.voice_agent.infrastructure.local_voice import prepare_speech_models
-
-            prepare_speech_models(
-                args.stt_model,
-                args.voice,
-                prepare_local_tts=args.tts_provider == "local",
-            )
-            if args.tts_provider == "local":
-                print("Local speech models are ready.")
+            if args.voice_mode == "elevenlabs-realtime":
+                print("ElevenLabs Realtime does not require local speech model assets.")
             else:
-                print("Local speech-recognition models are ready.")
+                from backend.modules.voice_agent.infrastructure.local_voice import prepare_speech_models
+
+                prepare_speech_models(
+                    args.stt_model,
+                    args.voice,
+                    prepare_local_tts=args.tts_provider == "local",
+                )
+                if args.tts_provider == "local":
+                    print("Local speech models are ready.")
+                else:
+                    print("Local speech-recognition models are ready.")
         elif args.robot:
             import uvicorn
 

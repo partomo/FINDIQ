@@ -1,0 +1,22 @@
+# ADR 0004: Add ElevenLabs Realtime as an optional laptop voice mode
+
+## Status
+
+Accepted
+
+## Context
+
+The existing laptop pipeline keeps its speech recognition, language model, and speech synthesis independently replaceable. ElevenLabs offers Realtime models that combine those capabilities and turn-taking behind an OpenAI-compatible websocket. This provides a separate low-latency voice path but sends live microphone audio to a cloud service and uses ElevenLabs' own response model.
+
+## Decision
+
+Keep the existing pipeline as the default and add an explicit `--voice-mode elevenlabs-realtime` option for laptop use. Reuse Pipecat's OpenAI Realtime transport implementation with ElevenLabs' websocket endpoint. Mint a short-lived session credential on the host using `ELEVENLABS_API_KEY`; do not place the API key in websocket headers or logs. Use the configured ElevenLabs voice ID and default to `eleven_realtime_v1_mini`.
+
+Realtime mode does not use the local wake phrase gate, personal-memory capability, or host-local date/time assistant. Its microphone stream is sent to ElevenLabs for the lifetime of the mode. Keep the existing pipeline available for users who need those local behaviors or want offline operation.
+
+## Consequences
+
+- Voice mode is selected independently from the existing TTS and LLM flags; the default pipeline behavior is unchanged.
+- Realtime mode requires an internet connection and an account with access to the selected Realtime model. Usage follows ElevenLabs account pricing and limits.
+- The short-lived websocket credential is kept in process memory and expires after ten minutes; the configured Realtime conversation limit is also ten minutes.
+- The mode remains laptop-only until the robot transport, wake behavior, and local-memory policy have an explicit design.

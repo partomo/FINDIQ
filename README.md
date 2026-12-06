@@ -70,7 +70,8 @@ Pass options to `backend.main` when you start it. Use `--help` for the full list
 | --- | --- | --- |
 | Microphone and speaker | System audio devices | Run `--list-devices`, then pass the reported indexes with `--input-device` and `--output-device`. |
 | Language model | Ollama, `gemma3:4b`, on `127.0.0.1:11434` | Pull a different Ollama model and pass its name with `--llm-model`. Use `--ollama-port` if your service runs on a different port. |
-| Speech synthesis | Local Piper and Tiny-Ava | Choose `--tts-provider local` (default) or `--tts-provider elevenlabs`. The language-model provider is configured independently. |
+| Voice mode | Local speech pipeline | Choose `--voice-mode pipeline` (default) or `--voice-mode elevenlabs-realtime` for ElevenLabs' end-to-end voice agent. |
+| Speech synthesis | Local Piper and Tiny-Ava | In pipeline mode, choose `--tts-provider local` (default) or `--tts-provider elevenlabs`. The language-model provider is configured independently. |
 | Whisper transcription model | `small` | Choose `tiny`, `base`, `small` or `medium` with `--stt-model`. Pass the same choice to `--prepare` and to the running assistant. |
 | Whisper device | `auto` | `--stt-device cpu` forces CPU. `--stt-device cuda` requires an NVIDIA GPU with CUDA 12 cuBLAS and cuDNN 9 runtime libraries available. On Windows, the application registers the CUDA DLL directories before initializing Whisper. |
 | English voice | `en_US-amy-medium` | Pass the same Piper voice identifier with `--voice` during preparation and at startup. |
@@ -87,6 +88,7 @@ Edit `.env` in the project root and add the keys for the providers you use. If i
 ```dotenv
 GEMINI_API_KEY=your-gemini-api-key
 ELEVENLABS_API_KEY=your-elevenlabs-api-key
+ELEVENLABS_REALTIME_MODEL=eleven_realtime_v1_mini
 ```
 
 ### Run with Gemini
@@ -106,6 +108,16 @@ Set `ELEVENLABS_API_KEY` in `.env`. The generated `FINDIQ Mini Robot 1.3` voice 
 ```
 
 The LLM selection remains independent. For example, add `--llm-provider gemini` to use Gemini for replies and ElevenLabs for speech. To switch back to local synthesis, run with `--tts-provider local`; if local speech assets are missing, prepare them with `--prepare --tts-provider local`.
+
+### Run with ElevenLabs Realtime
+
+This mode uses ElevenLabs Realtime v1 Mini for speech recognition, turn-taking, response generation, and speech synthesis. It does not use Ollama, Gemini, the local STT/TTS pipeline, or the local wake-phrase gate. Microphone audio is streamed to ElevenLabs while the mode is running. Personal memory and host-local date/time answers are unavailable in this mode; use the default pipeline mode for those features. This mode is currently laptop-only.
+
+```powershell
+\.venv\Scripts\python.exe -X utf8 -m backend.main --voice-mode elevenlabs-realtime --verbose
+```
+
+The generated `FINDIQ Mini Robot 1.3` voice is selected by default through `ELEVENLABS_VOICE_ID`. Set `ELEVENLABS_REALTIME_MODEL` to `eleven_realtime_v1_max` to choose the higher-capability model when it is available to your account. The application mints a short-lived session credential; the API key remains in `.env` and is not sent over the voice websocket.
 
 ## Physical robot integration
 
