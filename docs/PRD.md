@@ -27,7 +27,7 @@ The longer-term product may run on an Android phone or another host. Those optio
 9. As a user, I want the robot's ready acknowledgement to be the playful spoken cue “Beepo!”, so that the robot has a recognizable voice.
 10. As a user, I want to ask a follow-up within 30 seconds after a response finishes, so that I can continue without repeating the wake phrase.
 11. As a user, I want a tap during an active listening window to restart its 30-second deadline, so that I can take more time to speak.
-12. As a user, I want conversation context to carry across turns in one running session, so that follow-up questions make sense.
+12. As a user, I want conversation context to carry across turns in one running session and compact automatically when it grows, so that long sessions remain useful without growing prompts without bound.
 13. As a user, I want a new host run to start with empty conversation context, so that an earlier session is not silently restored.
 14. As a laptop user, I want to choose audio-device indexes and inspect available devices, so that I can select the intended microphone and speaker.
 15. As a user, I want to choose between the local Ollama provider and the optional Gemini provider, so that I can select local processing or an online language model.
@@ -60,7 +60,10 @@ The longer-term product may run on an Android phone or another host. Those optio
 42. As a hardware builder, I want a pin-by-pin wiring guide, module diagrams and a bench bring-up order, so that I can assemble the selected parts safely and repeatably.
 43. As a robot owner, I want the completed assembly checked with its enclosure closed, so that screen, touch, Wi-Fi, microphone and speaker continue working in the intended form.
 44. As a future user, I want the team to evaluate an Android or home-server host after the first physical release, so that operation without the personal laptop can be based on measured needs.
-45. As a future user, I want data retention and authorization requirements decided before persistent history or external commands are added, so that future capabilities have clear privacy and safety behavior.
+45. As an owner, I want supported personal facts to be saved only by an explicit command or after a separate confirmation, so that incidental speech is not silently retained.
+46. As an owner, I want to recall, replace, and forget supported facts after a restart, so that I can maintain useful personal memory on my laptop.
+47. As an owner, I want to save short personal notes and list or remove them by their exact text, so that memory can include details beyond profile fields.
+48. As a future user, I want transcript retention and external commands scoped and authorized before they are added, so that future capabilities have clear privacy and safety behavior.
 
 ## Implementation Decisions
 
@@ -70,7 +73,8 @@ The longer-term product may run on an Android phone or another host. Those optio
 - A wake-only turn opens a 30-second listening window and receives an acknowledgement. The laptop acknowledgement uses speech in the current conversation language. The physical robot says “Beepo!”.
 - A wake phrase and request in one utterance submit the request directly. A tap while listening resets the 30-second deadline. A tap during processing or playback cancels that turn and opens listening.
 - Conversation state comprises idle, listening, processing and speaking behavior. Delayed events from cancelled turns must not complete a newer turn.
-- Conversation context is held in host memory for one running session. Restarting the host begins an empty conversation.
+- Conversation context and its rolling summary are held in host memory for one running session. Restarting the host begins an empty conversation. Before a model turn, an estimated context budget triggers compaction; defaults are 2,400 units for Ollama and 6,000 for Gemini, and the selected provider/model creates the summary. Keep the latest three completed turns verbatim when they fit and never rewrite the current question. If summarization fails, use a bounded history excerpt and preserve recent turns that fit. Reject a current question that exceeds the budget by itself and ask the user to retry with a shorter request.
+- Personal memory is laptop-only and separate from conversation context. Store only validated name, birthday, field-of-study, and pet-name values plus explicit notes up to 120 characters in one host-owned SQLite file. Explicit save commands write immediately; a supported fact mentioned in ordinary conversation creates a one-turn spoken proposal, saved only after an eligible affirmative within 30 seconds. Refusal, expiry, an unrelated turn, or an invalid value clears the proposal. Recognized memory operations use local templates and local speech synthesis and never send the operation or stored value to the language model. Restart preserves approved values; no transcript archive is created.
 - Persian recognition uses the configured Shenava Rizeh path when language confidence is sufficient. Faster Whisper handles English and uncertain detections. Whisper Tiny is used for language detection. The STT model and CPU or CUDA preference are configurable.
 - Tiny-Ava Parisa is the current Persian voice, tuned for a slower rate and slightly higher pitch; Piper Amy remains the default English voice. Mixed-script speech continues to use Tiny-Ava's existing settings. T02 remains open for pronunciation and conversation assessment of the Persian voice.
 - Ollama with `gemma3:4b` is the current default language model. Gemini is an explicitly selected online provider, currently configured with `gemini-3.1-flash-lite`. Its API key is supplied through an environment variable or an ignored local key file. The cost tier and future model choice are not guaranteed by this PRD.
@@ -90,6 +94,8 @@ The longer-term product may run on an Android phone or another host. Those optio
 - Tests must verify observable behavior at the highest practical boundary and avoid assertions about private implementation details. Use deterministic clocks, fake services and simulated device peers for repeatable software tests.
 - **Laptop voice pipeline:** test wake phrase variants, bilingual routing, mixed-script speech selection, conversation context, service errors and CLI configuration. The repository already has wake phrase and laptop worker tests.
 - **Conversation behavior:** test wake-only acknowledgement, wake plus request, the 30-second deadline, tap extension, cancellation, stale events, playback completion, errors and a fresh host session. The current turn coordinator and its tests provide prior art.
+- **Conversation compaction:** verify that contexts below budget are sent unchanged, long sessions compact without losing the latest three complete turns or current question, summary failure uses a bounded excerpt, oversized current input is rejected cleanly, and the next shorter turn succeeds.
+- **Personal memory:** use a temporary SQLite file to check English and Persian commands, explicit writes, confirmation and expiry, field validation, replacement, forgetting, note limits and ordering, restart persistence, and provider bypass. Keep the memory behavior out of the unauthenticated robot path.
 - **Robot transport and controls:** test the hello handshake, RDP messages, PCM validation and resampling, playback completion and abort, single-connection behavior, loopback-only host controls, status, volume and restart. Existing simulated robot transport tests provide prior art.
 - **Firmware software:** build for the configured ESP32-S3 target and test or simulate face-state rendering, animation updates, touchscreen and TTP223 tap/hold events, microphone-off feedback, and serial diagnostic behavior without requiring a physical board for every code change.
 - **Hardware component checks:** separately verify the actual board revision, reserved pins and power rails, display orientation and colors, touchscreen calibration, TTP223 polarity and hold behavior, microphone bias and intelligibility, speaker channel and level, and stable operation with Wi-Fi active. Record measured values and verified wiring in the hardware guide.
@@ -103,7 +109,7 @@ The longer-term product may run on an Android phone or another host. Those optio
 - A general-purpose browser chat product.
 - A production Android host in the first physical release.
 - Cloud or VPS hosting as a required deployment mode.
-- Persistent conversation history, long-term memory, home automation or external action execution in the first release.
+- Full transcript or audio archives, cloud-synced memory, home automation or external action execution in the first release. Personal memory is limited to the explicit local facts and notes specified above.
 - Full-duplex voice interruption while the robot is speaking. The first physical release is half-duplex.
 - Treating unverified electrical ratings, speech-quality claims, latency goals or cross-platform support as accepted facts.
 

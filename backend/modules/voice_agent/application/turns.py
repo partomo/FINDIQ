@@ -112,6 +112,15 @@ class TurnCoordinator:
         self._cue_playing = self._cue_pending = False
         self._listen()
 
+    def prepare_retry_prompt(self, turn_id: int) -> bool:
+        """Schedule a spoken input prompt and reopen listening after playback."""
+        if turn_id != self.turn_id or self._state != ConversationState.PROCESSING:
+            return False
+        self.turn_id += 1
+        self._cue_pending = True
+        self._cue_playing = False
+        return True
+
     def service_failed(
         self, turn_id: int, *, connected: bool = True, microphone_enabled: bool = True,
     ) -> ErrorFeedback | None:

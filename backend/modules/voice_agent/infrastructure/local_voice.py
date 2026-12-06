@@ -42,9 +42,11 @@ from pipecat.utils.text.transforms import strip_markdown
 from piper.download_voices import download_voice
 
 from backend.modules.voice_agent.application.turns import Acknowledge, SpeechStart, SubmitRequest, TurnCoordinator
-from backend.modules.voice_agent.infrastructure.turn_timing import TurnTimingObserver
+from backend.modules.voice_agent.infrastructure.context_compaction import ConversationContextCompactor
 from backend.modules.voice_agent.infrastructure.bilingual_stt import BilingualSTT
 from backend.modules.voice_agent.infrastructure.bilingual_tts import BilingualTTS
+from backend.modules.voice_agent.infrastructure.turn_timing import TurnTimingObserver
+from backend.modules.personal_memory.application.assistant import PersonalMemoryAssistant
 
 
 MODEL_DIR = Path(__file__).resolve().parents[4] / ".local" / "models"
@@ -188,9 +190,16 @@ class PlaybackAudioGate(FrameProcessor):
 class ConversationGate(FrameProcessor):
     """Keep local conversations idle until a wake phrase opens a listening window."""
 
-    def __init__(self, coordinator: TurnCoordinator):
+    def __init__(
+        self,
+        coordinator: TurnCoordinator,
+        compactor: ConversationContextCompactor,
+        personal_memory: PersonalMemoryAssistant | None = None,
+    ):
         super().__init__()
         self.coordinator = coordinator
+        self.compactor = compactor
+        self.personal_memory = personal_memory
         self._speech_start: SpeechStart | None = None
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
@@ -204,6 +213,20 @@ class ConversationGate(FrameProcessor):
             if isinstance(decision, Acknowledge):
                 await self.push_frame(TTSSpeakFrame(decision.text, append_to_context=False))
             elif isinstance(decision, SubmitRequest):
+                if self.personal_memory:
+                    reply = self.personal_memory.handle(decision.text, self.coordinator.language)
+                    if reply:
+                        await self.push_frame(TTSSpeakFrame(reply.text, append_to_context=False))
+                        return
+                if not await self.compactor.prepare_request(decision.text):
+                    if self.coordinator.prepare_retry_prompt(decision.turn_id):
+                        prompt = (
+                            "این درخواست خیلی طولانی است. لطفاً کوتاه‌تر بگو."
+                            if self.coordinator.language == "fa"
+                            else "That request is too long. Please try a shorter one."
+                        )
+                        await self.push_frame(TTSSpeakFrame(prompt, append_to_context=False))
+                    return
                 await self.push_frame(
                     LLMMessagesAppendFrame(messages=[{"role": "user", "content": decision.text}], run_llm=True)
                 )
@@ -317,9 +340,14 @@ def assemble_voice_worker(
     coordinator: TurnCoordinator,
     *,
     measure: bool = False,
+    context_budget: int | None = None,
+    personal_memory: PersonalMemoryAssistant | None = None,
 ) -> PipelineWorker:
+    if context_budget is None:
+        context_budget = 2_400 if isinstance(llm, OLLamaLLMService) else 6_000
+    conversation_context = LLMContext()
     context = LLMContextAggregatorPair(
-        LLMContext(),
+        conversation_context,
         user_params=LLMUserAggregatorParams(
             user_turn_strategies=ExternalUserTurnStrategies(enable_interruptions=False),
         ),
@@ -330,7 +358,11 @@ def assemble_voice_worker(
             PlaybackAudioGate(),
             VADProcessor(vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.5))),
             stt,
-            ConversationGate(coordinator),
+            ConversationGate(
+                coordinator,
+                ConversationContextCompactor(conversation_context, llm, context_budget),
+                personal_memory,
+            ),
             context.user(),
             llm,
             tts,
@@ -367,6 +399,8 @@ def build_voice_worker(
     ollama_url: str,
     always_listen: bool = False,
     measure: bool = False,
+    context_budget: int | None = None,
+    personal_memory: PersonalMemoryAssistant | None = None,
     gemini_api_key: str | None = None,
 ) -> PipelineWorker:
     """Build the default local worker for programmatic audio transports."""
@@ -378,4 +412,6 @@ def build_voice_worker(
         build_tts(voice, lambda: coordinator.language),
         coordinator,
         measure=measure,
+        context_budget=context_budget,
+        personal_memory=personal_memory,
     )

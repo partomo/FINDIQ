@@ -211,9 +211,51 @@ Compare home-server, Android and remote hosting using physical release measureme
 
 [GitHub issue #18](https://github.com/partomo/FINDIQ/issues/18)
 
-Resolve the product decisions that precede persistent history, home control or external commands.
+Resolve the product decisions that precede transcript archives, home control or external commands. The separate laptop-only personal-memory policy is recorded in [ADR 0003](adr/0003-local-personal-memory.md).
 
 **Prerequisites** T15. [Specification](../docs/ARCHITECTURE.md#data-and-persistence)
 
-- [ ] For conversation history, decide whether to retain audio or transcripts, their lifetime, deletion behavior and module ownership.
+- [ ] For conversation archives, decide whether to retain audio or transcripts, their lifetime, deletion behavior and module ownership.
 - [ ] For home control and external commands, document allowed uses and authorization or explicitly defer each capability. Keep first-release conversation context in host process memory.
+
+## Conversation continuity and personal memory
+
+The following four implementation tickets are the local draft of the GitHub breakdown for the new requirements. GitHub issue publication is pending repository write access. All four belong to product requirements issue [#19](https://github.com/partomo/FINDIQ/issues/19); keep their blocking relationships in sync when publishing.
+
+### T19 — Compact long-running conversation context
+
+**GitHub issue** Pending publication. **Prerequisites** None.
+
+- [ ] Before each model turn, estimate context size and send it unchanged while below the configured budget.
+- [ ] Above budget, summarize older turns with the selected provider and model. Keep the latest three completed turns verbatim when they fit and append the current question unchanged.
+- [ ] Default to 2,400 estimated units for Ollama and 6,000 for Gemini. Allow an owner override.
+- [ ] On summary failure, use a bounded history excerpt and keep recent turns that fit. Reject an oversized current question with a spoken retry prompt without sending or rewriting it.
+- [ ] Keep context and summary in RAM only; host restart begins an empty conversation.
+
+### T20 — Add local structured personal memory
+
+**GitHub issue** Pending publication. **Prerequisites** None.
+
+- [ ] Store supported profile values (name, birthday, field of study, and pet names) in one host-owned SQLite database. Repeated saves update a key rather than create duplicates.
+- [ ] Recognize common English and Persian explicit save, recall, replacement, and forget phrasing from speech transcripts.
+- [ ] Validate values before writing; reject an invalid birthday without changing stored data.
+- [ ] Answer memory operations from local templates and local speech synthesis. Do not send requests, recalled values, or confirmations to the language model.
+- [ ] Persist across host restarts; allow the database location to be configured. Keep the store distinct from RAM conversation context and do not archive transcripts.
+
+### T21 — Confirm proposed personal facts before saving
+
+**GitHub issue** Pending publication. **Blocked by** T20.
+
+- [ ] Detect supported English and Persian personal facts in ordinary conversation and ask a spoken save-confirmation question.
+- [ ] Save only after the next eligible affirmative response within 30 seconds. Keep proposal expiry independent of the listening window.
+- [ ] Clear a proposal after refusal, expiry, an unrelated turn, or an invalid value; an unrelated “yes” must never approve it.
+- [ ] Keep proposal, confirmation, and stored values out of language-model requests.
+
+### T22 — Add bounded local personal notes
+
+**GitHub issue** Pending publication. **Blocked by** T20.
+
+- [ ] Save explicit notes of up to 120 characters in the local SQLite store.
+- [ ] List the latest three notes and remove a note by exact matching text.
+- [ ] Recognize common English and Persian save, list, and delete phrasing.
+- [ ] Speak local-template responses without sending note text to the language model. Reject over-limit notes without writing them.

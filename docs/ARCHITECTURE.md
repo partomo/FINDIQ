@@ -10,7 +10,7 @@ The current prototype is a Python command-line application. It runs a Pipecat pi
 
 The current code does not yet expose a FastAPI application or connect to the ESP32 board. The FastAPI host and board protocol belong to the physical-device integration stage. Keep the current runnable prototype usable while introducing those boundaries.
 
-The CLI assembles the local audio transport, bilingual speech adapters, selected language model, and a fresh turn coordinator for each worker. The coordinator accepts plain transcripts, language codes, and playback notifications. It returns an acknowledgement or a user request. The Pipecat adapter translates those decisions into pipeline frames and keeps the model's message history in the worker's in-memory context.
+The CLI assembles the local audio transport, bilingual speech adapters, selected language model, and a fresh turn coordinator for each worker. The coordinator accepts plain transcripts, language codes, and playback notifications. It returns an acknowledgement or a user request. The Pipecat adapter translates those decisions into pipeline frames and keeps the model's message history in the worker's in-memory context. Before a user request reaches the model, the adapter checks an estimated context budget. It uses the selected provider and model to summarize older turns, keeps the latest three completed turns when they fit, and leaves the current request unchanged. If summarization fails, it keeps a bounded excerpt and the recent turns that fit. A request too large on its own is rejected with a spoken prompt to retry more briefly.
 
 The coordinator tracks idle, listening, processing, and speaking. It uses speech onset to decide whether a follow-up began within the 30-second window. Playback completion opens a new window. A laptop service error returns the coordinator to idle. The robot interaction uses the same coordinator with a spoken “Beepo!” cue. A listening tap extends the deadline. A tap during a response returns the turn ID to cancel and opens listening. Adapters retain the originating ID on delayed events so cancelled work cannot complete a newer turn. A connected robot receives error feedback and a ready beep when its microphone is enabled.
 
@@ -20,7 +20,7 @@ In the first physical release, the connected board streams microphone audio over
 
 ## Architectural Shape
 
-Use a **modular monolith** for the host application. The repository currently has a `voice_agent` capability. Add modules such as `conversations` and `robot_device` when their behavior and ownership are concrete. A module owns its application rules and data. Other modules use its public application interface rather than reaching into its internals.
+Use a **modular monolith** for the host application. The repository currently has a `voice_agent` capability. Add modules such as `conversations`, `personal_memory`, and `robot_device` when their behavior and ownership are concrete. A module owns its application rules and data. Other modules use its public application interface rather than reaching into its internals.
 
 Apply **DDD** to the language of spoken turns, wake behavior, conversation lifecycle, and device interaction. Put invariants in domain behavior where they exist. Keep the project glossary in `GLOSSARY.md` current as terms are decided.
 
@@ -52,17 +52,20 @@ FastAPI routes and CLI commands translate external input and invoke application 
 
 ## Data and Persistence
 
-The first release keeps conversation context in host process memory. Follow-up turns can use that context during the run, and restarting the host starts with an empty context. Persistent conversation history is a later feature. Decide retention, deletion, and what audio or transcript data to store before adding it.
+Conversation context and its rolling summary remain in host process memory. Follow-up turns can use that context during the run, and restarting the host starts with an empty context. Compaction does not create a transcript archive.
 
-Each module owns writes to its data. Cross-module behavior goes through an application interface or an event. Do not introduce separate databases per module while the application is a single-process modular monolith.
+The `personal_memory` capability owns one local SQLite database containing only validated supported facts and short notes the owner chose to save. Its path defaults to `.local/personal-memory.sqlite3` and can be overridden at startup. Memory operations are recognized from the laptop transcript, answered with local templates and local speech synthesis, and bypass the language-model provider. Do not include stored values in ordinary model prompts. The database is local storage, not a secrets vault. Keep this capability off the unauthenticated robot network path; the first-release device connection has no user identity or authorization boundary.
+
+Each module owns writes to its data. Cross-module behavior goes through an application interface or an event. The host remains a single-process modular monolith with one database for the `personal_memory` capability; do not create a database per module.
 
 ## Implementation Sequence
 
 1. Keep the local Pipecat pipeline reliable and make its provider and audio boundaries explicit.
 2. Introduce application-level conversation state and tests for wake, follow-up, interruption, and return to idle as those behaviors are implemented.
-3. Add a FastAPI host boundary for the ESP32 connection and keep the wire protocol in a transport adapter.
-4. Add board audio, display, touch, and telemetry adapters behind the robot-device module.
-5. Add persistence, durable events, or separate processes only after an operational need is demonstrated.
+3. Keep explicitly approved personal memory in its laptop-owned SQLite capability, separate from transient conversation context.
+4. Add a FastAPI host boundary for the ESP32 connection and keep the wire protocol in a transport adapter.
+5. Add board audio, display, touch, and telemetry adapters behind the robot-device module.
+6. Add durable conversation events or separate processes only after an operational need is demonstrated.
 
 ## Documentation Maintenance
 

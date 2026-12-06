@@ -1,0 +1,19 @@
+"""Application contracts for persistent personal memory."""
+
+from typing import Protocol
+
+from backend.modules.personal_memory.domain.facts import MemoryField, PersonalNote
+
+
+class PersonalMemoryRepository(Protocol):
+    def get_fact(self, field: MemoryField) -> str | None: ...
+
+    def save_fact(self, field: MemoryField, value: str) -> None: ...
+
+    def forget_fact(self, field: MemoryField) -> bool: ...
+
+    def add_note(self, note: PersonalNote) -> bool: ...
+
+    def latest_notes(self, limit: int = 3) -> list[str]: ...
+
+    def delete_note(self, text: str) -> bool: ...

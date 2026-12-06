@@ -14,6 +14,7 @@ from urllib.request import urlopen
 DEFAULT_OLLAMA_MODEL = "gemma3:4b"
 DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
 GEMINI_KEY_FILE = Path(__file__).resolve().parents[1] / ".local" / "gemini-api-key"
+DEFAULT_MEMORY_PATH = Path(__file__).resolve().parents[1] / ".local" / "personal-memory.sqlite3"
 
 
 def voice_id(value: str) -> str:
@@ -41,7 +42,28 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--always-listen", action="store_true", help="Skip the wake phrase for testing.")
     parser.add_argument("--verbose", action="store_true", help="Show local pipeline debug logs.")
     parser.add_argument("--measure", action="store_true", help="Print timing events for serial speech trials.")
+    parser.add_argument(
+        "--context-budget",
+        type=positive_integer,
+        help="Estimated conversation-context budget (default: 2400 for Ollama, 6000 for Gemini).",
+    )
+    parser.add_argument(
+        "--memory-path",
+        type=Path,
+        help="Local SQLite file for owner-approved personal memory (default: .local/personal-memory.sqlite3).",
+    )
     return parser.parse_args()
+
+
+def positive_integer(value: str) -> int:
+    """Parse a positive integer argument."""
+    try:
+        parsed = int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("Use a positive integer.") from error
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError("Use a positive integer.")
+    return parsed
 
 
 def list_audio_devices() -> None:
@@ -87,7 +109,7 @@ def load_gemini_api_key() -> str:
     return key
 
 
-def voice_worker_factory(args: argparse.Namespace):
+def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bool = False):
     ollama_url = f"http://127.0.0.1:{args.ollama_port}"
     gemini_api_key = None
     if args.llm_provider == "gemini":
@@ -100,6 +122,15 @@ def voice_worker_factory(args: argparse.Namespace):
     from backend.modules.voice_agent.infrastructure.local_voice import (
         assemble_voice_worker, build_llm_service, build_stt, build_tts,
     )
+    context_budget = args.context_budget or (6_000 if args.llm_provider == "gemini" else 2_400)
+    personal_memory = None
+    if enable_personal_memory:
+        from backend.modules.personal_memory.application.assistant import PersonalMemoryAssistant
+        from backend.modules.personal_memory.infrastructure.sqlite_repository import SQLitePersonalMemoryRepository
+
+        personal_memory = PersonalMemoryAssistant(
+            SQLitePersonalMemoryRepository(args.memory_path or DEFAULT_MEMORY_PATH)
+        )
 
     def build_worker(transport, coordinator):
         return assemble_voice_worker(
@@ -109,6 +140,8 @@ def voice_worker_factory(args: argparse.Namespace):
             build_tts(args.voice, lambda: coordinator.language),
             coordinator,
             measure=args.measure,
+            context_budget=context_budget,
+            personal_memory=personal_memory,
         )
 
     return build_worker
@@ -120,7 +153,7 @@ async def run_voice(args: argparse.Namespace) -> None:
 
     from backend.modules.voice_agent.application.turns import TurnCoordinator
 
-    build_worker = voice_worker_factory(args)
+    build_worker = voice_worker_factory(args, enable_personal_memory=True)
     transport = LocalAudioTransport(
         LocalAudioTransportParams(
             audio_in_enabled=True,

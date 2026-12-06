@@ -8,7 +8,8 @@ The same Python application can host a robot over the local network. The ESP32-S
 
 - **Bilingual speech.** Silero detects speech boundaries. Whisper Tiny identifies the language on each turn. Confident Persian speech goes to Shenava Rizeh, while Faster Whisper handles English and uncertain detections.
 - **Spoken replies.** Tiny-Ava Parisa is the Persian voice, with slower and slightly higher-pitched settings. Piper Amy remains the default English voice, and Tiny-Ava handles segments containing both Persian and Latin letters.
-- **Follow-up questions.** Say the wake phrase on its own or include the question in the same utterance. After playback ends, you have 30 seconds to start a follow-up. Conversation context stays in memory during the session.
+- **Follow-up questions.** Say the wake phrase on its own or include the question in the same utterance. After playback ends, you have 30 seconds to start a follow-up. Conversation context stays in memory for the session; older turns are summarized automatically when the estimated context budget is reached.
+- **Personal memory.** Explicitly save supported profile facts or short notes by voice. Fındıq stores them in a local SQLite file, answers recall requests without sending them to the language model, and can ask before saving a supported fact mentioned in conversation.
 - **Robot host.** FastAPI accepts one compatible robot at a time. Local Python controls read device telemetry, adjust volume and request a restart.
 
 ## Prerequisites
@@ -52,6 +53,12 @@ $env:OLLAMA_NO_CLOUD = '1'
 | “Fandog, tell me a joke.” | This starts an English turn, including after the listening window expires. |
 | “Fandog” on its own | On the laptop, wait for “Yes, I'm listening.” and then ask your question. |
 
+### Personal memory
+
+Use a clear command such as “Remember that my birthday is May 2” to save a supported fact immediately. If you mention a supported fact without a remember command, Fındıq asks before saving it; answer “yes” within 30 seconds. Ask “What is my birthday?” to recall it or say “Forget my birthday” to remove it. Personal memory commands also accept common Persian phrasing.
+
+Save notes with “Save a note: call the dentist”, list the latest three with “List my notes”, and remove one with “Delete note: call the dentist”. Facts and notes persist in the local SQLite file; recognized memory operations do not go to the language-model provider. The store is available in laptop mode only.
+
 ## Configuration
 
 Pass options to `backend.main` when you start it. Use `--help` for the full list.
@@ -63,6 +70,8 @@ Pass options to `backend.main` when you start it. Use `--help` for the full list
 | Whisper transcription model | `small` | Choose `tiny`, `base`, `small` or `medium` with `--stt-model`. Pass the same choice to `--prepare` and to the running assistant. |
 | Whisper device | `auto` | `--stt-device cpu` forces CPU. `--stt-device cuda` requires an NVIDIA GPU with CUDA 12 cuBLAS and cuDNN 9 runtime libraries available. On Windows, the application registers the CUDA DLL directories before initializing Whisper. |
 | English voice | `en_US-amy-medium` | Pass the same Piper voice identifier with `--voice` during preparation and at startup. |
+| Conversation context budget | 2,400 estimated units for Ollama; 6,000 for Gemini | Pass `--context-budget` to override the selected provider's default. Recent complete turns stay verbatim, and the current request is never rewritten. |
+| Personal memory database | `.local/personal-memory.sqlite3` | Pass `--memory-path` to choose another local SQLite file. Personal memory is available in laptop mode and is not exposed through the robot connection. |
 | Persian voice | Tiny-Ava Parisa | Runs at a calmer rate with a slight pitch increase; downloaded automatically during `--prepare`. |
 | Wake phrase and diagnostics | Wake phrase enabled | Use `--always-listen` to bypass the wake phrase on the laptop, `--verbose` for routing logs, or `--measure` for per-turn timing. |
 

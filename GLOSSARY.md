@@ -13,6 +13,18 @@ _Avoid_: Session timeout, unless referring to the lifetime of the whole conversa
 **Turn**: One user utterance and the assistant response generated for it.
 _Avoid_: Request, when referring to the complete spoken exchange
 
+**Conversation summary**: A compact representation of older turns kept in host memory to preserve useful context during a long running session.
+_Avoid_: Personal memory, which refers to information the owner explicitly chooses to keep between host runs
+
+**Personal memory**: A supported fact or short note the owner explicitly chooses to keep on the laptop between host runs.
+_Avoid_: Conversation context or conversation summary, which exist only for the current host run
+
+**Saved fact**: A validated profile value stored under a supported field such as name, birthday, field of study, or pet names.
+_Avoid_: Note, which is a short free-form text saved separately from profile fields
+
+**Personal note**: A short, owner-written text saved in personal memory, with a 120-character limit.
+_Avoid_: Conversation transcript, which Fındıq does not archive
+
 ## Runtime and Device
 
 **Host**: The computer that runs the voice pipeline and coordinates the robot connection.
