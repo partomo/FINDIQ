@@ -15,6 +15,7 @@ DEFAULT_OLLAMA_MODEL = "gemma3:4b"
 DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
 DEFAULT_ELEVENLABS_MODEL = "eleven_v4_turbo"
 DEFAULT_ELEVENLABS_VOICE_ID = "qPeipVnkS6aoQaI46B3h"
+ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 GEMINI_KEY_FILE = Path(__file__).resolve().parents[1] / ".local" / "gemini-api-key"
 DEFAULT_MEMORY_PATH = Path(__file__).resolve().parents[1] / ".local" / "personal-memory.sqlite3"
 
@@ -81,6 +82,27 @@ def positive_integer(value: str) -> int:
     if parsed <= 0:
         raise argparse.ArgumentTypeError("Use a positive integer.")
     return parsed
+
+
+def load_local_env() -> None:
+    """Load simple KEY=VALUE entries from the ignored project .env file."""
+    try:
+        lines = ENV_FILE.read_text(encoding="utf-8-sig").splitlines()
+    except FileNotFoundError:
+        return
+
+    for line in lines:
+        entry = line.strip()
+        if not entry or entry.startswith("#"):
+            continue
+        key, separator, value = entry.partition("=")
+        key = key.strip()
+        if not separator or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key) is None:
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        os.environ.setdefault(key, value)
 
 
 def list_audio_devices() -> None:
@@ -221,6 +243,7 @@ async def run_voice(args: argparse.Namespace) -> None:
 
 
 def main() -> int:
+    load_local_env()
     args = parse_arguments()
     try:
         if args.list_devices:

@@ -80,9 +80,18 @@ Pass options to `backend.main` when you start it. Use `--help` for the full list
 | ElevenLabs voice | FINDIQ Mini Robot 1.3 | The generated Persian voice is selected by default. Override it with `ELEVENLABS_VOICE_ID` to use another voice available to your API plan. The default model is `eleven_v4_turbo`; override it with `ELEVENLABS_MODEL`. |
 | Wake phrase and diagnostics | Wake phrase enabled | Use `--always-listen` to bypass the wake phrase on the laptop, `--verbose` for routing logs, or `--measure` for per-turn timing. |
 
+### API keys
+
+Edit `.env` in the project root and add the keys for the providers you use. If it is missing, copy `.env.example` to `.env` first. `.env` is ignored by Git; do not commit or share it. Values in the process environment take precedence over values in `.env`. The older `.local/gemini-api-key` file remains supported as a Gemini fallback.
+
+```dotenv
+GEMINI_API_KEY=your-gemini-api-key
+ELEVENLABS_API_KEY=your-elevenlabs-api-key
+```
+
 ### Run with Gemini
 
-Install the same speech dependencies and assets. Set `GEMINI_API_KEY` in the environment or put the key in the Git-ignored file `.local/gemini-api-key`. The environment variable takes precedence. The program defaults to `gemini-3.1-flash-lite` for this provider and accepts a different model via `--llm-model`. Gemini receives the transcript and conversation context over the internet. Audio capture and transcription stay on the host. Speech synthesis follows `--tts-provider`.
+Install the same speech dependencies and assets. Set `GEMINI_API_KEY` in `.env`, the process environment, or the Git-ignored file `.local/gemini-api-key`. The program defaults to `gemini-3.1-flash-lite` for this provider and accepts a different model via `--llm-model`. Gemini receives the transcript and conversation context over the internet. Audio capture and transcription stay on the host. Speech synthesis follows `--tts-provider`.
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 -m backend.main --llm-provider gemini
@@ -90,11 +99,9 @@ Install the same speech dependencies and assets. Set `GEMINI_API_KEY` in the env
 
 ### Run with ElevenLabs speech
 
-Set an API key. The generated `FINDIQ Mini Robot 1.3` voice is selected by default; set `ELEVENLABS_VOICE_ID` only to override it with another voice available to your API plan. In Free accounts, Voice Library voices are not available through the API. ElevenLabs receives the text being spoken; audio capture and transcription remain on the host. Cloud synthesis requires an internet connection and usage is subject to your account limits.
+Set `ELEVENLABS_API_KEY` in `.env`. The generated `FINDIQ Mini Robot 1.3` voice is selected by default; set `ELEVENLABS_VOICE_ID` only to override it with another voice available to your API plan. In Free accounts, Voice Library voices are not available through the API. ElevenLabs receives the text being spoken; audio capture and transcription remain on the host. Cloud synthesis requires an internet connection and usage is subject to your account limits.
 
 ```powershell
-$env:ELEVENLABS_API_KEY = 'your-api-key'
-# Optional: $env:ELEVENLABS_VOICE_ID = 'another-voice-id'
 \.venv\Scripts\python.exe -X utf8 -m backend.main --tts-provider elevenlabs
 ```
 
