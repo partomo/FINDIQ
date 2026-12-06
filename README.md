@@ -77,7 +77,7 @@ Pass options to `backend.main` when you start it. Use `--help` for the full list
 | Conversation context budget | 2,400 estimated units for Ollama; 6,000 for Gemini | Pass `--context-budget` to override the selected provider's default. Recent complete turns stay verbatim, and the current request is never rewritten. |
 | Personal memory database | `.local/personal-memory.sqlite3` | Pass `--memory-path` to choose another local SQLite file. Personal memory is available in laptop mode and is not exposed through the robot connection. |
 | Local Persian voice | Tiny-Ava Parisa | Runs at a calmer rate with a slight pitch increase; downloaded by `--prepare --tts-provider local`. |
-| ElevenLabs voice | FINDIQ Mini Robot 1.1 | The generated Persian voice is selected by default. Override it with `ELEVENLABS_VOICE_ID` to use another voice available to your API plan. The default model is `eleven_v4_turbo`; override it with `ELEVENLABS_MODEL`. |
+| ElevenLabs voice | FINDIQ Mini Robot 1.3 | The generated Persian voice is selected by default. Override it with `ELEVENLABS_VOICE_ID` to use another voice available to your API plan. The default model is `eleven_v4_turbo`; override it with `ELEVENLABS_MODEL`. |
 | Wake phrase and diagnostics | Wake phrase enabled | Use `--always-listen` to bypass the wake phrase on the laptop, `--verbose` for routing logs, or `--measure` for per-turn timing. |
 
 ### Run with Gemini
@@ -90,7 +90,7 @@ Install the same speech dependencies and assets. Set `GEMINI_API_KEY` in the env
 
 ### Run with ElevenLabs speech
 
-Set an API key. The generated `FINDIQ Mini Robot 1.1` voice is selected by default; set `ELEVENLABS_VOICE_ID` only to override it with another voice available to your API plan. In Free accounts, Voice Library voices are not available through the API. ElevenLabs receives the text being spoken; audio capture and transcription remain on the host. Cloud synthesis requires an internet connection and usage is subject to your account limits.
+Set an API key. The generated `FINDIQ Mini Robot 1.3` voice is selected by default; set `ELEVENLABS_VOICE_ID` only to override it with another voice available to your API plan. In Free accounts, Voice Library voices are not available through the API. ElevenLabs receives the text being spoken; audio capture and transcription remain on the host. Cloud synthesis requires an internet connection and usage is subject to your account limits.
 
 ```powershell
 $env:ELEVENLABS_API_KEY = 'your-api-key'
