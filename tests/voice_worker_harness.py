@@ -1,6 +1,8 @@
 """Deterministic laptop voice-worker doubles for integration tests."""
 
 import asyncio
+import time
+from collections.abc import Callable
 
 from pipecat.frames.frames import (
     BotStartedSpeakingFrame,
@@ -100,6 +102,8 @@ class LaptopVoiceSession:
         personal_memory: PersonalMemoryAssistant,
         *,
         context_budget: int = 6_000,
+        always_listen: bool = True,
+        turn_clock: Callable[[], float] = time.monotonic,
     ) -> "LaptopVoiceSession":
         model = ModelDouble()
         speech = SpeechDouble()
@@ -108,7 +112,7 @@ class LaptopVoiceSession:
             PassThrough(),
             model,
             speech,
-            TurnCoordinator(always_listen=True),
+            TurnCoordinator(always_listen=always_listen, clock=turn_clock),
             context_budget=context_budget,
             personal_memory=personal_memory,
         )

@@ -106,3 +106,59 @@ class PersonalMemoryWorkerTests(unittest.IsolatedAsyncioTestCase):
                 robot_build_worker(object(), object())
                 self.assertIsNone(assemble.call_args.kwargs["personal_memory"])
 
+    async def test_proposed_facts_need_an_immediate_affirmative_before_expiry(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            repository = SQLitePersonalMemoryRepository(Path(temporary_directory) / "memory.sqlite3")
+            now = [100.0]
+            listening_now = [10.0]
+            assistant = PersonalMemoryAssistant(repository, clock=lambda: now[0])
+            session = await LaptopVoiceSession.start(
+                assistant,
+                always_listen=False,
+                turn_clock=lambda: listening_now[0],
+            )
+            try:
+                proposal = await session.say("Fandog, I study robotics")
+                self.assertIn("within 30 seconds", proposal)
+                self.assertIsNone(repository.get_fact(MemoryField.FIELD_OF_STUDY))
+                self.assertTrue(session.model.requests.empty())
+
+                listening_now[0] += 31
+                now[0] = 129.9
+                await session.say("Fandog")
+                accepted = await session.say("yes")
+                self.assertIn("robotics", accepted)
+                self.assertEqual(repository.get_fact(MemoryField.FIELD_OF_STUDY), "robotics")
+                self.assertTrue(session.model.requests.empty())
+
+                now[0] = 200.0
+                await session.say("My name is Ada")
+                now[0] = 230.0
+                expired_yes = await session.send_to_model("yes")
+                self.assertEqual(expired_yes[-1]["content"], "yes")
+                self.assertIsNone(repository.get_fact(MemoryField.NAME))
+
+                now[0] = 300.0
+                await session.say("My name is Grace")
+                unrelated = await session.send_to_model("Tell me a joke")
+                self.assertEqual(unrelated[-1]["content"], "Tell me a joke")
+                after_unrelated = await session.send_to_model("yes")
+                self.assertEqual(after_unrelated[-1]["content"], "yes")
+                self.assertIsNone(repository.get_fact(MemoryField.NAME))
+
+                now[0] = 400.0
+                await session.say("My name is Alice")
+                refusal = await session.say("no")
+                self.assertIn("did not save", refusal)
+                self.assertIsNone(repository.get_fact(MemoryField.NAME))
+                self.assertTrue(session.model.requests.empty())
+
+                invalid_proposal = await session.say("My birthday is February 30")
+                self.assertIn("valid birthday", invalid_proposal)
+                self.assertIsNone(repository.get_fact(MemoryField.BIRTHDAY))
+                after_invalid = await session.send_to_model("yes")
+                self.assertEqual(after_invalid[-1]["content"], "yes")
+                self.assertIsNone(repository.get_fact(MemoryField.BIRTHDAY))
+            finally:
+                await session.stop()
+
