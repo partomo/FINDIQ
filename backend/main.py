@@ -16,6 +16,23 @@ DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
 DEFAULT_ELEVENLABS_MODEL = "eleven_v4_turbo"
 DEFAULT_ELEVENLABS_REALTIME_MODEL = "eleven_realtime_v1_mini"
 DEFAULT_ELEVENLABS_VOICE_ID = "qPeipVnkS6aoQaI46B3h"
+VOICE_PROFILES = {
+    "gemini": {
+        "voice_mode": "pipeline",
+        "llm_provider": "gemini",
+        "tts_provider": "local",
+    },
+    "elevenlabs-realtime": {
+        "voice_mode": "elevenlabs-realtime",
+        "llm_provider": "ollama",
+        "tts_provider": "local",
+    },
+    "gemini-elevenlabs": {
+        "voice_mode": "pipeline",
+        "llm_provider": "gemini",
+        "tts_provider": "elevenlabs",
+    },
+}
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 GEMINI_KEY_FILE = Path(__file__).resolve().parents[1] / ".local" / "gemini-api-key"
 DEFAULT_MEMORY_PATH = Path(__file__).resolve().parents[1] / ".local" / "personal-memory.sqlite3"
@@ -37,6 +54,15 @@ def parse_arguments() -> argparse.Namespace:
     )
     mode.add_argument("--list-devices", action="store_true", help="List local audio devices.")
     mode.add_argument("--robot", action="store_true", help="Serve the robot WebSocket endpoint.")
+    parser.add_argument(
+        "--profile",
+        choices=tuple(VOICE_PROFILES),
+        help=(
+            "Select a voice setup: gemini (local STT, Gemini, local TTS), "
+            "elevenlabs-realtime (all-in-one cloud voice), or "
+            "gemini-elevenlabs (local STT, Gemini, ElevenLabs TTS)."
+        ),
+    )
     parser.add_argument("--robot-bind", default="127.0.0.1", help="Robot host listen address.")
     parser.add_argument("--robot-port", type=int, default=8765, help="Robot host listen port.")
     parser.add_argument("--input-device", type=int, help="Input device index from --list-devices.")
@@ -45,15 +71,13 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--stt-device", default="auto", choices=("auto", "cpu", "cuda"), help="Whisper compute device.")
     parser.add_argument(
         "--voice-mode",
-        default="pipeline",
         choices=("pipeline", "elevenlabs-realtime"),
         help="Choose the local pipeline or ElevenLabs' cloud voice agent (streams microphone audio).",
     )
-    parser.add_argument("--llm-provider", default="ollama", choices=("ollama", "gemini"))
+    parser.add_argument("--llm-provider", choices=("ollama", "gemini"))
     parser.add_argument("--llm-model", help="Override the selected provider's default model.")
     parser.add_argument(
         "--tts-provider",
-        default="local",
         choices=("local", "elevenlabs"),
         help="Speech synthesis provider (default: local Piper and Tiny-Ava).",
     )
@@ -77,7 +101,23 @@ def parse_arguments() -> argparse.Namespace:
         type=Path,
         help="Local SQLite file for owner-approved personal memory (default: .local/personal-memory.sqlite3).",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    defaults = {"voice_mode": "pipeline", "llm_provider": "ollama", "tts_provider": "local"}
+    if args.profile:
+        selected = VOICE_PROFILES[args.profile]
+        for setting, expected in selected.items():
+            supplied = getattr(args, setting)
+            if supplied is not None and supplied != expected:
+                parser.error(
+                    f"--profile {args.profile} selects {setting.replace('_', '-')}={expected}; "
+                    f"remove the conflicting --{setting.replace('_', '-')} option."
+                )
+            setattr(args, setting, expected)
+    else:
+        for setting, default in defaults.items():
+            if getattr(args, setting) is None:
+                setattr(args, setting, default)
+    return args
 
 
 def positive_integer(value: str) -> int:
