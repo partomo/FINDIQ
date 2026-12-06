@@ -162,3 +162,44 @@ class PersonalMemoryWorkerTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 await session.stop()
 
+    async def test_notes_are_limited_ordered_and_deleted_by_exact_text(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            database = Path(temporary_directory) / "memory.sqlite3"
+            repository = SQLitePersonalMemoryRepository(database)
+            session = await LaptopVoiceSession.start(PersonalMemoryAssistant(repository))
+            try:
+                for note in ("call the dentist", "buy milk", "send the report", "book a haircut"):
+                    response = await session.say(f"Save a note: {note}")
+                    self.assertIn("saved", response)
+                self.assertTrue(session.model.requests.empty())
+
+                listed = await session.say("List my notes")
+                self.assertIn("book a haircut; send the report; buy milk", listed)
+                self.assertNotIn("call the dentist", listed)
+
+                rejected = await session.say("Save a note: " + "x" * 121)
+                self.assertIn("120 characters", rejected)
+                self.assertNotIn("x" * 121, " ".join(repository.latest_notes(3)))
+
+                inexact_delete = await session.say("Delete note: Buy Milk")
+                self.assertIn("exact text", inexact_delete)
+                self.assertIn("buy milk", repository.latest_notes(3))
+
+                await session.stop()
+                repository = SQLitePersonalMemoryRepository(database)
+                session = await LaptopVoiceSession.start(PersonalMemoryAssistant(repository))
+                restored_list = await session.say("List my notes")
+                self.assertIn("book a haircut; send the report; buy milk", restored_list)
+
+                exact_delete = await session.say("Delete note: buy milk")
+                self.assertIn("deleted", exact_delete)
+                self.assertNotIn("buy milk", repository.latest_notes(3))
+
+                boundary_note = "x" * 120
+                boundary_save = await session.say(f"Save a note: {boundary_note}")
+                self.assertIn("saved", boundary_save)
+                self.assertIn(boundary_note, repository.latest_notes(3))
+                self.assertTrue(session.model.requests.empty())
+            finally:
+                await session.stop()
+
