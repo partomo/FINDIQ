@@ -70,7 +70,8 @@ Pass options to `backend.main` when you start it. Use `--help` for the full list
 | --- | --- | --- |
 | Microphone and speaker | System audio devices | Run `--list-devices`, then pass the reported indexes with `--input-device` and `--output-device`. |
 | Language model | Ollama, `gemma3:4b`, on `127.0.0.1:11434` | Pull a different Ollama model and pass its name with `--llm-model`. Use `--ollama-port` if your service runs on a different port. |
-| Speech synthesis | Local Piper and Tiny-Ava | Choose `--tts-provider local` (default) or `--tts-provider elevenlabs`. The language-model provider is configured independently. |
+| Voice setup | Local speech pipeline with Ollama and local TTS | Choose a named setup with `--profile` or keep composing providers with `--voice-mode`, `--llm-provider` and `--tts-provider`. |
+| Speech synthesis | Local Piper and Tiny-Ava | In pipeline mode, choose `--tts-provider local` (default) or `--tts-provider elevenlabs`. The language-model provider is configured independently. |
 | Whisper transcription model | `small` | Choose `tiny`, `base`, `small` or `medium` with `--stt-model`. Pass the same choice to `--prepare` and to the running assistant. |
 | Whisper device | `auto` | `--stt-device cpu` forces CPU. `--stt-device cuda` requires an NVIDIA GPU with CUDA 12 cuBLAS and cuDNN 9 runtime libraries available. On Windows, the application registers the CUDA DLL directories before initializing Whisper. |
 | English voice | `en_US-amy-medium` | Pass the same Piper voice identifier with `--voice` during preparation and at startup. |
@@ -78,7 +79,7 @@ Pass options to `backend.main` when you start it. Use `--help` for the full list
 | Personal memory database | `.local/personal-memory.sqlite3` | Pass `--memory-path` to choose another local SQLite file. Personal memory is available in laptop mode and is not exposed through the robot connection. |
 | Local Persian voice | Tiny-Ava Parisa | Runs at a calmer rate with a slight pitch increase; downloaded by `--prepare --tts-provider local`. |
 | ElevenLabs voice | FINDIQ Mini Robot 1.3 | The generated Persian voice is selected by default. Override it with `ELEVENLABS_VOICE_ID` to use another voice available to your API plan. The default model is `eleven_v4_turbo`; override it with `ELEVENLABS_MODEL`. |
-| Wake phrase and diagnostics | Wake phrase enabled | Use `--always-listen` to bypass the wake phrase on the laptop, `--verbose` for routing logs, or `--measure` for per-turn timing. |
+| Wake phrase and diagnostics | Wake phrase enabled | Use `--always-listen` to bypass the wake phrase on the laptop, `--verbose` for routing logs and Realtime input diagnostics, or `--measure` for per-turn timing. |
 
 ### API keys
 
@@ -87,25 +88,50 @@ Edit `.env` in the project root and add the keys for the providers you use. If i
 ```dotenv
 GEMINI_API_KEY=your-gemini-api-key
 ELEVENLABS_API_KEY=your-elevenlabs-api-key
+ELEVENLABS_REALTIME_MODEL=eleven_realtime_v1_mini
 ```
 
 ### Run with Gemini
 
-Install the same speech dependencies and assets. Set `GEMINI_API_KEY` in `.env`, the process environment, or the Git-ignored file `.local/gemini-api-key`. The program defaults to `gemini-3.1-flash-lite` for this provider and accepts a different model via `--llm-model`. Gemini receives the transcript and conversation context over the internet. Audio capture and transcription stay on the host. Speech synthesis follows `--tts-provider`.
+Install the same speech dependencies and assets. Set `GEMINI_API_KEY` in `.env`, the process environment, or the Git-ignored file `.local/gemini-api-key`. The program defaults to `gemini-3.1-flash-lite` for this provider and accepts a different model via `--llm-model`. Gemini receives the transcript and conversation context over the internet. Audio capture and transcription stay on the host. The `gemini` profile selects local STT, Gemini as the LLM, and local TTS.
 
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 -m backend.main --llm-provider gemini
+.\.venv\Scripts\python.exe -X utf8 -m backend.main --profile gemini
 ```
 
 ### Run with ElevenLabs speech
 
-Set `ELEVENLABS_API_KEY` in `.env`. The generated `FINDIQ Mini Robot 1.3` voice is selected by default; set `ELEVENLABS_VOICE_ID` only to override it with another voice available to your API plan. In Free accounts, Voice Library voices are not available through the API. ElevenLabs receives the text being spoken; audio capture and transcription remain on the host. Cloud synthesis requires an internet connection and usage is subject to your account limits.
+Set `ELEVENLABS_API_KEY` in `.env`. The generated `FINDIQ Mini Robot 1.3` voice is selected by default; set `ELEVENLABS_VOICE_ID` only to override it with another voice available to your API plan. In Free accounts, Voice Library voices are not available through the API. ElevenLabs receives the text being spoken; audio capture and transcription remain on the host. Cloud synthesis requires an internet connection and usage is subject to your account limits. To use it with local STT and Gemini, choose the `gemini-elevenlabs` profile.
 
 ```powershell
-\.venv\Scripts\python.exe -X utf8 -m backend.main --tts-provider elevenlabs
+.\.venv\Scripts\python.exe -X utf8 -m backend.main --profile gemini-elevenlabs
 ```
 
-The LLM selection remains independent. For example, add `--llm-provider gemini` to use Gemini for replies and ElevenLabs for speech. To switch back to local synthesis, run with `--tts-provider local`; if local speech assets are missing, prepare them with `--prepare --tts-provider local`.
+The `gemini-elevenlabs` profile selects local STT, Gemini as the LLM, and ElevenLabs TTS using the configured `FINDIQ Mini Robot 1.3` voice. Existing component flags remain available for other combinations. For example, `--llm-provider gemini --tts-provider elevenlabs` selects the same providers without using a profile. To switch back to local synthesis, use `--tts-provider local`; prepare local speech assets with `--prepare --tts-provider local` if needed.
+
+### Run with ElevenLabs Realtime
+
+The `elevenlabs-realtime` profile uses ElevenLabs Realtime v1 Mini for speech recognition, turn-taking, response generation, and speech synthesis. It does not use Ollama, Gemini, the local STT/TTS pipeline, or the local wake-phrase gate. Microphone audio is streamed to ElevenLabs while the mode is running. Personal memory and host-local date/time answers are unavailable in this mode; use a pipeline profile for those features. This mode is currently laptop-only.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m backend.main --profile elevenlabs-realtime --verbose
+```
+
+Realtime input language defaults to automatic detection. Use `--realtime-input-language fa` to hint Persian or `--realtime-input-language en` to hint English for input transcription. For a Persian-focused session, run `.\.venv\Scripts\python.exe -X utf8 -m backend.main --profile elevenlabs-realtime --realtime-input-language fa --verbose`. In verbose mode, the console reports microphone audio duration and any transcript text returned by the Realtime API. It logs recognized text, not raw audio samples; treat verbose output as private conversation data.
+
+The three named profiles are:
+
+| Profile | Speech recognition | Language model | Speech synthesis |
+| --- | --- | --- | --- |
+| `gemini` | Local | Google Gemini | Local Piper and Tiny-Ava |
+| `elevenlabs-realtime` | ElevenLabs Realtime | ElevenLabs Realtime | ElevenLabs Realtime |
+| `gemini-elevenlabs` | Local | Google Gemini | ElevenLabs (`FINDIQ Mini Robot 1.3`) |
+
+Without `--profile`, the existing default remains local STT, Ollama and local TTS. The direct provider flags remain available for other combinations. A profile cannot be combined with conflicting `--voice-mode`, `--llm-provider` or `--tts-provider` options.
+
+The generated `FINDIQ Mini Robot 1.3` voice is selected by default through `ELEVENLABS_VOICE_ID`. Set `ELEVENLABS_REALTIME_MODEL` to `eleven_realtime_v1_max` to choose the higher-capability model when it is available to your account. The application mints a short-lived session credential; the API key remains in `.env` and is not sent over the voice websocket.
+
+If startup reports `HTTP 401`, ElevenLabs has rejected the API key before opening a voice session. Create a fresh full API key in the ElevenLabs Developers settings, confirm it has the required API access, replace `ELEVENLABS_API_KEY` in `.env`, and restart. Do not paste the key into chat or commit it.
 
 ## Physical robot integration
 

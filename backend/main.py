@@ -14,7 +14,25 @@ from urllib.request import urlopen
 DEFAULT_OLLAMA_MODEL = "gemma3:4b"
 DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
 DEFAULT_ELEVENLABS_MODEL = "eleven_v4_turbo"
+DEFAULT_ELEVENLABS_REALTIME_MODEL = "eleven_realtime_v1_mini"
 DEFAULT_ELEVENLABS_VOICE_ID = "qPeipVnkS6aoQaI46B3h"
+VOICE_PROFILES = {
+    "gemini": {
+        "voice_mode": "pipeline",
+        "llm_provider": "gemini",
+        "tts_provider": "local",
+    },
+    "elevenlabs-realtime": {
+        "voice_mode": "elevenlabs-realtime",
+        "llm_provider": "ollama",
+        "tts_provider": "local",
+    },
+    "gemini-elevenlabs": {
+        "voice_mode": "pipeline",
+        "llm_provider": "gemini",
+        "tts_provider": "elevenlabs",
+    },
+}
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 GEMINI_KEY_FILE = Path(__file__).resolve().parents[1] / ".local" / "gemini-api-key"
 DEFAULT_MEMORY_PATH = Path(__file__).resolve().parents[1] / ".local" / "personal-memory.sqlite3"
@@ -32,21 +50,40 @@ def parse_arguments() -> argparse.Namespace:
     mode.add_argument(
         "--prepare",
         action="store_true",
-        help="Download local STT assets and the selected local TTS assets.",
+        help="Download speech assets required by the selected voice mode.",
     )
     mode.add_argument("--list-devices", action="store_true", help="List local audio devices.")
     mode.add_argument("--robot", action="store_true", help="Serve the robot WebSocket endpoint.")
+    parser.add_argument(
+        "--profile",
+        choices=tuple(VOICE_PROFILES),
+        help=(
+            "Select a voice setup: gemini (local STT, Gemini, local TTS), "
+            "elevenlabs-realtime (all-in-one cloud voice), or "
+            "gemini-elevenlabs (local STT, Gemini, ElevenLabs TTS)."
+        ),
+    )
     parser.add_argument("--robot-bind", default="127.0.0.1", help="Robot host listen address.")
     parser.add_argument("--robot-port", type=int, default=8765, help="Robot host listen port.")
     parser.add_argument("--input-device", type=int, help="Input device index from --list-devices.")
     parser.add_argument("--output-device", type=int, help="Output device index from --list-devices.")
     parser.add_argument("--stt-model", default="small", choices=("tiny", "base", "small", "medium"))
     parser.add_argument("--stt-device", default="auto", choices=("auto", "cpu", "cuda"), help="Whisper compute device.")
-    parser.add_argument("--llm-provider", default="ollama", choices=("ollama", "gemini"))
+    parser.add_argument(
+        "--voice-mode",
+        choices=("pipeline", "elevenlabs-realtime"),
+        help="Choose the local pipeline or ElevenLabs' cloud voice agent (streams microphone audio).",
+    )
+    parser.add_argument(
+        "--realtime-input-language",
+        default="auto",
+        choices=("auto", "fa", "en"),
+        help="Hint the ElevenLabs Realtime input transcription language (default: auto).",
+    )
+    parser.add_argument("--llm-provider", choices=("ollama", "gemini"))
     parser.add_argument("--llm-model", help="Override the selected provider's default model.")
     parser.add_argument(
         "--tts-provider",
-        default="local",
         choices=("local", "elevenlabs"),
         help="Speech synthesis provider (default: local Piper and Tiny-Ava).",
     )
@@ -70,7 +107,25 @@ def parse_arguments() -> argparse.Namespace:
         type=Path,
         help="Local SQLite file for owner-approved personal memory (default: .local/personal-memory.sqlite3).",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    defaults = {"voice_mode": "pipeline", "llm_provider": "ollama", "tts_provider": "local"}
+    if args.profile:
+        selected = VOICE_PROFILES[args.profile]
+        for setting, expected in selected.items():
+            supplied = getattr(args, setting)
+            if supplied is not None and supplied != expected:
+                parser.error(
+                    f"--profile {args.profile} selects {setting.replace('_', '-')}={expected}; "
+                    f"remove the conflicting --{setting.replace('_', '-')} option."
+                )
+            setattr(args, setting, expected)
+    else:
+        for setting, default in defaults.items():
+            if getattr(args, setting) is None:
+                setattr(args, setting, default)
+    if args.realtime_input_language != "auto" and args.voice_mode != "elevenlabs-realtime":
+        parser.error("--realtime-input-language applies only to ElevenLabs Realtime mode.")
+    return args
 
 
 def positive_integer(value: str) -> int:
@@ -163,7 +218,65 @@ def load_elevenlabs_settings() -> tuple[str, str, str]:
     return api_key, voice_id, model
 
 
+def load_elevenlabs_realtime_settings(
+    input_language: str = "auto",
+) -> "ElevenLabsRealtimeSettings":
+    """Load settings for ElevenLabs' end-to-end realtime voice agent."""
+    from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
+        ElevenLabsRealtimeSettings,
+    )
+
+    api_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+    voice = os.environ.get("ELEVENLABS_VOICE_ID", DEFAULT_ELEVENLABS_VOICE_ID).strip()
+    model = os.environ.get("ELEVENLABS_REALTIME_MODEL", DEFAULT_ELEVENLABS_REALTIME_MODEL).strip()
+    if not api_key:
+        raise RuntimeError("Set ELEVENLABS_API_KEY to use ElevenLabs Realtime.")
+    if not voice:
+        raise RuntimeError("Set ELEVENLABS_VOICE_ID to use ElevenLabs Realtime.")
+    if not model:
+        raise RuntimeError("Set ELEVENLABS_REALTIME_MODEL to use ElevenLabs Realtime.")
+    return ElevenLabsRealtimeSettings(
+        api_key=api_key,
+        voice_id=voice,
+        model=model,
+        input_language=input_language,
+    )
+
+
 def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bool = False):
+    if args.voice_mode == "elevenlabs-realtime":
+        if args.robot:
+            raise RuntimeError("ElevenLabs Realtime is currently available in laptop mode only.")
+        if args.llm_provider != "ollama" or args.llm_model or args.tts_provider != "local":
+            raise RuntimeError(
+                "ElevenLabs Realtime supplies its own language model and speech services; "
+                "remove --llm-provider, --llm-model, and --tts-provider overrides."
+            )
+        from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
+            create_client_secret,
+        )
+        realtime_settings = load_elevenlabs_realtime_settings(args.realtime_input_language)
+        client_secret = create_client_secret(realtime_settings)
+        from backend.modules.voice_agent.infrastructure.local_voice import (
+            assemble_elevenlabs_realtime_worker,
+            build_elevenlabs_realtime_service,
+        )
+
+        def build_realtime_worker(transport, _coordinator):
+            return assemble_elevenlabs_realtime_worker(
+                transport,
+                build_elevenlabs_realtime_service(
+                    client_secret,
+                    voice=realtime_settings.voice_id,
+                    model=realtime_settings.model,
+                    input_language=realtime_settings.input_language,
+                ),
+                measure=args.measure,
+                verbose=args.verbose,
+            )
+
+        return build_realtime_worker
+
     ollama_url = f"http://127.0.0.1:{args.ollama_port}"
     gemini_api_key = None
     if args.llm_provider == "gemini":
@@ -228,7 +341,13 @@ async def run_voice(args: argparse.Namespace) -> None:
 
     @worker.event_handler("on_pipeline_started")
     async def on_pipeline_started(_worker, _frame):
-        if args.always_listen:
+        if args.voice_mode == "elevenlabs-realtime":
+            print(
+                "ElevenLabs Realtime is ready. Microphone audio is streamed to ElevenLabs; "
+                "local wake phrase and personal memory are disabled. Ctrl+C to stop.",
+                flush=True,
+            )
+        elif args.always_listen:
             print("Fındıq is ready. Speak Persian or English. Ctrl+C to stop.", flush=True)
         else:
             print(
@@ -255,17 +374,20 @@ def main() -> int:
         logger.remove()
         logger.add(sys.stderr, level="DEBUG" if args.verbose else "WARNING")
         if args.prepare:
-            from backend.modules.voice_agent.infrastructure.local_voice import prepare_speech_models
-
-            prepare_speech_models(
-                args.stt_model,
-                args.voice,
-                prepare_local_tts=args.tts_provider == "local",
-            )
-            if args.tts_provider == "local":
-                print("Local speech models are ready.")
+            if args.voice_mode == "elevenlabs-realtime":
+                print("ElevenLabs Realtime does not require local speech model assets.")
             else:
-                print("Local speech-recognition models are ready.")
+                from backend.modules.voice_agent.infrastructure.local_voice import prepare_speech_models
+
+                prepare_speech_models(
+                    args.stt_model,
+                    args.voice,
+                    prepare_local_tts=args.tts_provider == "local",
+                )
+                if args.tts_provider == "local":
+                    print("Local speech models are ready.")
+                else:
+                    print("Local speech-recognition models are ready.")
         elif args.robot:
             import uvicorn
 

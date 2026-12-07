@@ -16,6 +16,9 @@ _Avoid_: Request, when referring to the complete spoken exchange
 **Conversation summary**: A compact representation of older turns kept in host memory to preserve useful context during a long running session.
 _Avoid_: Personal memory, which refers to information the owner explicitly chooses to keep between host runs
 
+**Realtime voice mode**: An optional cloud conversation path that streams microphone audio to an end-to-end voice model, which recognizes speech, manages turns, generates a reply, and synthesizes speech.
+_Avoid_: Voice changer, which transforms an existing recording into another voice
+
 **Personal memory**: A supported fact or short note the owner explicitly chooses to keep on the laptop between host runs.
 _Avoid_: Conversation context or conversation summary, which exist only for the current host run
 

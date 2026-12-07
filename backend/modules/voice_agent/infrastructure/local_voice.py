@@ -35,6 +35,8 @@ from pipecat.processors.audio.vad_processor import VADProcessor
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.services.ollama.llm import OLLamaLLMService
 from pipecat.services.openai.llm import OpenAILLMService
+from pipecat.services.openai.realtime import events as realtime_events
+from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
 from pipecat.transcriptions.language import Language
 from pipecat.transports.base_transport import BaseTransport
 from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
@@ -46,6 +48,9 @@ from backend.modules.voice_agent.application.turns import Acknowledge, SpeechSta
 from backend.modules.voice_agent.infrastructure.context_compaction import ConversationContextCompactor
 from backend.modules.voice_agent.infrastructure.bilingual_stt import BilingualSTT
 from backend.modules.voice_agent.infrastructure.bilingual_tts import BilingualTTS
+from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
+    REALTIME_SYSTEM_PROMPT,
+)
 from backend.modules.voice_agent.infrastructure.turn_timing import TurnTimingObserver
 from backend.modules.personal_memory.application.assistant import PersonalMemoryAssistant
 
@@ -73,8 +78,6 @@ SYSTEM_PROMPT = (
     "clarifying question. You are currently a conversational companion; do not claim to perform "
     "actions outside this conversation."
 )
-
-
 def prepare_speech_models(stt_model: str, voice: str, *, prepare_local_tts: bool = True) -> None:
     """Fetch STT assets and, when selected, the local TTS assets."""
     for model in dict.fromkeys(("tiny", stt_model)):
@@ -308,6 +311,44 @@ def build_llm_service(
     )
 
 
+def build_elevenlabs_realtime_service(
+    client_secret: str,
+    *,
+    voice: str,
+    model: str,
+    input_language: str = "auto",
+) -> OpenAIRealtimeLLMService:
+    """Build ElevenLabs Realtime through its OpenAI-compatible websocket API."""
+    session = realtime_events.SessionProperties(
+        type="realtime",
+        model=model,
+        instructions=REALTIME_SYSTEM_PROMPT,
+        output_modalities=["audio"],
+        audio=realtime_events.AudioConfiguration(
+            input=realtime_events.AudioInput(
+                format=realtime_events.PCMAudioFormat(),
+                transcription=realtime_events.InputAudioTranscription(
+                    language=None if input_language == "auto" else input_language,
+                ),
+                turn_detection=realtime_events.SemanticTurnDetection(eagerness="medium"),
+            ),
+            output=realtime_events.AudioOutput(
+                format=realtime_events.PCMAudioFormat(),
+                voice=voice,
+            ),
+        ),
+    )
+    return OpenAIRealtimeLLMService(
+        api_key=client_secret,
+        base_url="wss://api.elevenlabs.io/v1/convai/realtime",
+        settings=OpenAIRealtimeLLMService.Settings(
+            model=model,
+            system_instruction=REALTIME_SYSTEM_PROMPT,
+            session_properties=session,
+        ),
+    )
+
+
 def require_assets(folder: Path, filenames: tuple[str, ...]) -> None:
     for filename in filenames:
         if not (folder / filename).is_file():
@@ -422,6 +463,33 @@ def assemble_voice_worker(
         coordinator.service_failed(coordinator.turn_id)
 
     return worker
+
+
+def assemble_elevenlabs_realtime_worker(
+    transport: BaseTransport,
+    realtime: OpenAIRealtimeLLMService,
+    *,
+    measure: bool = False,
+    verbose: bool = False,
+) -> PipelineWorker:
+    """Build a laptop worker whose Realtime model owns speech, turns, and replies."""
+    pipeline = Pipeline(
+        [
+            transport.input(),
+            realtime,
+            transport.output(),
+        ]
+    )
+    return PipelineWorker(
+        pipeline,
+        observers=[TurnTimingObserver(verbose=verbose)] if measure or verbose else None,
+        enable_rtvi=False,
+        idle_timeout_secs=None,
+        params=PipelineParams(
+            audio_in_sample_rate=SAMPLE_RATE_IN,
+            audio_out_sample_rate=SAMPLE_RATE_OUT,
+        ),
+    )
 
 
 def build_voice_worker(
