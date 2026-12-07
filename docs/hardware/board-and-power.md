@@ -43,3 +43,9 @@ flowchart LR
 3. Verify that the supply can support Wi-Fi, display backlight, and speaker playback together. If the amplifier uses a separate regulated supply, connect its ground to the ESP32-S3 ground and feed the amplifier from that supply. Use the UNO board's documentation before combining board USB power with any external feed to its power headers.
 4. Check for reversed power and ground or a short between them before reconnecting power. Add one module at a time and verify the corresponding rail under load. If the ESP32-S3 resets during playback, check for supply voltage drop at the amplifier and the board.
 5. During the board bring-up, compare the detected flash and PSRAM sizes with the module marking.
+
+## Bench observations
+
+On 2026-12-07, the connected board was identified over its USB-to-serial interface using `esptool` without writing to flash. The chip reported ESP32-S3 revision 0.2, 16 MB detected flash, 8 MB embedded PSRAM, and a 3.3 V flash-voltage eFuse setting. This confirms the detected memory capacities, but does not confirm the UNO board revision or the module's printed marking.
+
+The UNO revision and outer-header orientation still need visual confirmation. Measure the board's 3.3 V rail against GND with a multimeter before connecting peripherals. The TFT `J1`, `VCC`, and `LED` requirements and the speaker label and amplifier supply also remain to be checked on the actual parts. Record those observations here before treating the pin and power map as bench-verified.
