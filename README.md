@@ -79,7 +79,7 @@ Pass options to `backend.main` when you start it. Use `--help` for the full list
 | Personal memory database | `.local/personal-memory.sqlite3` | Pass `--memory-path` to choose another local SQLite file. Personal memory is available in laptop mode and is not exposed through the robot connection. |
 | Local Persian voice | Tiny-Ava Parisa | Runs at a calmer rate with a slight pitch increase; downloaded by `--prepare --tts-provider local`. |
 | ElevenLabs voice | FINDIQ Mini Robot 1.3 | The generated Persian voice is selected by default. Override it with `ELEVENLABS_VOICE_ID` to use another voice available to your API plan. The default model is `eleven_v4_turbo`; override it with `ELEVENLABS_MODEL`. |
-| Wake phrase and diagnostics | Wake phrase enabled | Use `--always-listen` to bypass the wake phrase on the laptop, `--verbose` for routing logs, or `--measure` for per-turn timing. |
+| Wake phrase and diagnostics | Wake phrase enabled | Use `--always-listen` to bypass the wake phrase on the laptop, `--verbose` for routing logs and Realtime input diagnostics, or `--measure` for per-turn timing. |
 
 ### API keys
 
@@ -116,6 +116,8 @@ The `elevenlabs-realtime` profile uses ElevenLabs Realtime v1 Mini for speech re
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 -m backend.main --profile elevenlabs-realtime --verbose
 ```
+
+Realtime input language defaults to automatic detection. Use `--realtime-input-language fa` to hint Persian or `--realtime-input-language en` to hint English for input transcription. For a Persian-focused session, run `.\.venv\Scripts\python.exe -X utf8 -m backend.main --profile elevenlabs-realtime --realtime-input-language fa --verbose`. In verbose mode, the console reports microphone audio duration and any transcript text returned by the Realtime API. It logs recognized text, not raw audio samples; treat verbose output as private conversation data.
 
 The three named profiles are:
 

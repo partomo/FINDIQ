@@ -74,6 +74,12 @@ def parse_arguments() -> argparse.Namespace:
         choices=("pipeline", "elevenlabs-realtime"),
         help="Choose the local pipeline or ElevenLabs' cloud voice agent (streams microphone audio).",
     )
+    parser.add_argument(
+        "--realtime-input-language",
+        default="auto",
+        choices=("auto", "fa", "en"),
+        help="Hint the ElevenLabs Realtime input transcription language (default: auto).",
+    )
     parser.add_argument("--llm-provider", choices=("ollama", "gemini"))
     parser.add_argument("--llm-model", help="Override the selected provider's default model.")
     parser.add_argument(
@@ -117,6 +123,8 @@ def parse_arguments() -> argparse.Namespace:
         for setting, default in defaults.items():
             if getattr(args, setting) is None:
                 setattr(args, setting, default)
+    if args.realtime_input_language != "auto" and args.voice_mode != "elevenlabs-realtime":
+        parser.error("--realtime-input-language applies only to ElevenLabs Realtime mode.")
     return args
 
 
@@ -224,7 +232,9 @@ def load_elevenlabs_realtime_settings() -> tuple[str, str, str]:
     return api_key, voice, model
 
 
-def create_elevenlabs_realtime_secret(api_key: str, voice: str, model: str) -> str:
+def create_elevenlabs_realtime_secret(
+    api_key: str, voice: str, model: str, *, input_language: str = "auto",
+) -> str:
     """Mint a short-lived credential for the ElevenLabs Realtime websocket."""
     from backend.modules.voice_agent.infrastructure.local_voice import REALTIME_SYSTEM_PROMPT
 
@@ -237,6 +247,9 @@ def create_elevenlabs_realtime_secret(api_key: str, voice: str, model: str) -> s
             "audio": {
                 "input": {
                     "format": {"type": "audio/pcm", "rate": 24000},
+                    "transcription": (
+                        {"language": input_language} if input_language != "auto" else {}
+                    ),
                     "turn_detection": {"type": "semantic_vad", "eagerness": "medium"},
                 },
                 "output": {"format": {"type": "audio/pcm"}, "voice": voice},
@@ -293,7 +306,10 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
                 "remove --llm-provider, --llm-model, and --tts-provider overrides."
             )
         _api_key, voice, model = load_elevenlabs_realtime_settings()
-        client_secret = create_elevenlabs_realtime_secret(_api_key, voice, model)
+        input_language = args.realtime_input_language
+        client_secret = create_elevenlabs_realtime_secret(
+            _api_key, voice, model, input_language=input_language,
+        )
         from backend.modules.voice_agent.infrastructure.local_voice import (
             assemble_elevenlabs_realtime_worker,
             build_elevenlabs_realtime_service,
@@ -302,8 +318,11 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
         def build_realtime_worker(transport, _coordinator):
             return assemble_elevenlabs_realtime_worker(
                 transport,
-                build_elevenlabs_realtime_service(client_secret, voice=voice, model=model),
+                build_elevenlabs_realtime_service(
+                    client_secret, voice=voice, model=model, input_language=input_language,
+                ),
                 measure=args.measure,
+                verbose=args.verbose,
             )
 
         return build_realtime_worker

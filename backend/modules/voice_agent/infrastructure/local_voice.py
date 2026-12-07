@@ -77,6 +77,10 @@ SYSTEM_PROMPT = (
 )
 REALTIME_SYSTEM_PROMPT = (
     f"{SYSTEM_PROMPT} You do not have access to persistent personal memory or the host clock. "
+    "You understand spoken Persian (Farsi) and English. Treat informal Persian speech as a normal "
+    "user request; do not wait for an English translation or ask the user to switch languages. "
+    "When the user speaks Persian, reply naturally in Persian script. When the user speaks English, "
+    "reply in English. Follow an explicit request to use another language. "
     "Do not claim that information was saved permanently or can be recalled after this conversation."
 )
 
@@ -319,6 +323,7 @@ def build_elevenlabs_realtime_service(
     *,
     voice: str,
     model: str,
+    input_language: str = "auto",
 ) -> OpenAIRealtimeLLMService:
     """Build ElevenLabs Realtime through its OpenAI-compatible websocket API."""
     session = realtime_events.SessionProperties(
@@ -329,6 +334,9 @@ def build_elevenlabs_realtime_service(
         audio=realtime_events.AudioConfiguration(
             input=realtime_events.AudioInput(
                 format=realtime_events.PCMAudioFormat(),
+                transcription=realtime_events.InputAudioTranscription(
+                    language=None if input_language == "auto" else input_language,
+                ),
                 turn_detection=realtime_events.SemanticTurnDetection(eagerness="medium"),
             ),
             output=realtime_events.AudioOutput(
@@ -469,6 +477,7 @@ def assemble_elevenlabs_realtime_worker(
     realtime: OpenAIRealtimeLLMService,
     *,
     measure: bool = False,
+    verbose: bool = False,
 ) -> PipelineWorker:
     """Build a laptop worker whose Realtime model owns speech, turns, and replies."""
     pipeline = Pipeline(
@@ -480,7 +489,7 @@ def assemble_elevenlabs_realtime_worker(
     )
     return PipelineWorker(
         pipeline,
-        observers=[TurnTimingObserver()] if measure else None,
+        observers=[TurnTimingObserver(verbose=verbose)] if measure or verbose else None,
         enable_rtvi=False,
         idle_timeout_secs=None,
         params=PipelineParams(
