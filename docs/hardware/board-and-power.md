@@ -48,4 +48,6 @@ flowchart LR
 
 On 2026-12-07, the connected board was identified over its USB-to-serial interface using `esptool` without writing to flash. The chip reported ESP32-S3 revision 0.2, 16 MB detected flash, 8 MB embedded PSRAM, and a 3.3 V flash-voltage eFuse setting. This confirms the detected memory capacities, but does not confirm the UNO board revision or the module's printed marking.
 
+A source review on the same date found the firmware uses GPIO4, GPIO6–GPIO14, GPIO17, GPIO18, and GPIO21, matching the assignments in this guide. It does not assign strapping GPIO0, GPIO3, GPIO45, or GPIO46; GPIO26–GPIO37 reserved for flash or octal PSRAM; or native USB GPIO19 and GPIO20. This is a chip-level pin conflict check against the [Espressif ESP32-S3 GPIO reference](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-reference/peripherals/gpio.html), not an electrical continuity check of the UNO headers.
+
 The UNO revision and outer-header orientation still need visual confirmation. Measure the board's 3.3 V rail against GND with a multimeter before connecting peripherals. The TFT `J1`, `VCC`, and `LED` requirements and the speaker label and amplifier supply also remain to be checked on the actual parts. Record those observations here before treating the pin and power map as bench-verified.
