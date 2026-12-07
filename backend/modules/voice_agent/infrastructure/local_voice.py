@@ -48,6 +48,9 @@ from backend.modules.voice_agent.application.turns import Acknowledge, SpeechSta
 from backend.modules.voice_agent.infrastructure.context_compaction import ConversationContextCompactor
 from backend.modules.voice_agent.infrastructure.bilingual_stt import BilingualSTT
 from backend.modules.voice_agent.infrastructure.bilingual_tts import BilingualTTS
+from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
+    REALTIME_SYSTEM_PROMPT,
+)
 from backend.modules.voice_agent.infrastructure.turn_timing import TurnTimingObserver
 from backend.modules.personal_memory.application.assistant import PersonalMemoryAssistant
 
@@ -75,16 +78,6 @@ SYSTEM_PROMPT = (
     "clarifying question. You are currently a conversational companion; do not claim to perform "
     "actions outside this conversation."
 )
-REALTIME_SYSTEM_PROMPT = (
-    f"{SYSTEM_PROMPT} You do not have access to persistent personal memory or the host clock. "
-    "You understand spoken Persian (Farsi) and English. Treat informal Persian speech as a normal "
-    "user request; do not wait for an English translation or ask the user to switch languages. "
-    "When the user speaks Persian, reply naturally in Persian script. When the user speaks English, "
-    "reply in English. Follow an explicit request to use another language. "
-    "Do not claim that information was saved permanently or can be recalled after this conversation."
-)
-
-
 def prepare_speech_models(stt_model: str, voice: str, *, prepare_local_tts: bool = True) -> None:
     """Fetch STT assets and, when selected, the local TTS assets."""
     for model in dict.fromkeys(("tiny", stt_model)):

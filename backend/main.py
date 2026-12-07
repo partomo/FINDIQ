@@ -7,8 +7,8 @@ import os
 import re
 import sys
 from pathlib import Path
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.error import URLError
+from urllib.request import urlopen
 
 
 DEFAULT_OLLAMA_MODEL = "gemma3:4b"
@@ -218,8 +218,14 @@ def load_elevenlabs_settings() -> tuple[str, str, str]:
     return api_key, voice_id, model
 
 
-def load_elevenlabs_realtime_settings() -> tuple[str, str, str]:
+def load_elevenlabs_realtime_settings(
+    input_language: str = "auto",
+) -> "ElevenLabsRealtimeSettings":
     """Load settings for ElevenLabs' end-to-end realtime voice agent."""
+    from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
+        ElevenLabsRealtimeSettings,
+    )
+
     api_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
     voice = os.environ.get("ELEVENLABS_VOICE_ID", DEFAULT_ELEVENLABS_VOICE_ID).strip()
     model = os.environ.get("ELEVENLABS_REALTIME_MODEL", DEFAULT_ELEVENLABS_REALTIME_MODEL).strip()
@@ -229,71 +235,12 @@ def load_elevenlabs_realtime_settings() -> tuple[str, str, str]:
         raise RuntimeError("Set ELEVENLABS_VOICE_ID to use ElevenLabs Realtime.")
     if not model:
         raise RuntimeError("Set ELEVENLABS_REALTIME_MODEL to use ElevenLabs Realtime.")
-    return api_key, voice, model
-
-
-def create_elevenlabs_realtime_secret(
-    api_key: str, voice: str, model: str, *, input_language: str = "auto",
-) -> str:
-    """Mint a short-lived credential for the ElevenLabs Realtime websocket."""
-    from backend.modules.voice_agent.infrastructure.local_voice import REALTIME_SYSTEM_PROMPT
-
-    payload = {
-        "session": {
-            "type": "realtime",
-            "model": model,
-            "instructions": REALTIME_SYSTEM_PROMPT,
-            "output_modalities": ["audio"],
-            "audio": {
-                "input": {
-                    "format": {"type": "audio/pcm", "rate": 24000},
-                    "transcription": (
-                        {"language": input_language} if input_language != "auto" else {}
-                    ),
-                    "turn_detection": {"type": "semantic_vad", "eagerness": "medium"},
-                },
-                "output": {"format": {"type": "audio/pcm"}, "voice": voice},
-            },
-            "max_duration_seconds": 600,
-        },
-        "expires_after": {"anchor": "created_at", "seconds": 600},
-    }
-    request = Request(
-        "https://api.elevenlabs.io/v1/convai/realtime/client_secrets",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "xi-api-key": api_key},
-        method="POST",
+    return ElevenLabsRealtimeSettings(
+        api_key=api_key,
+        voice_id=voice,
+        model=model,
+        input_language=input_language,
     )
-    try:
-        with urlopen(request, timeout=20) as response:
-            result = json.load(response)
-    except HTTPError as error:
-        if error.code == 401:
-            message = (
-                "ElevenLabs rejected ELEVENLABS_API_KEY (HTTP 401). The key is invalid, expired, "
-                "disabled, or incomplete. Create a fresh full API key and update it in .env."
-            )
-        elif error.code == 403:
-            message = (
-                "ElevenLabs denied access to Realtime (HTTP 403). Check the API key's endpoint "
-                "permissions, account access, and any IP allowlist."
-            )
-        elif error.code == 422:
-            message = (
-                "ElevenLabs rejected the Realtime session settings (HTTP 422). Check model "
-                "availability and voice configuration."
-            )
-        else:
-            message = f"Could not create an ElevenLabs Realtime session (HTTP {error.code})."
-        raise RuntimeError(
-            f"{message} See ElevenLabs API key settings and Realtime model access."
-        ) from error
-    except (URLError, OSError, ValueError) as error:
-        raise RuntimeError("Could not create an ElevenLabs Realtime session.") from error
-    secret = result.get("value") if isinstance(result, dict) else None
-    if not isinstance(secret, str) or not secret:
-        raise RuntimeError("ElevenLabs Realtime returned an invalid session credential.")
-    return secret
 
 
 def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bool = False):
@@ -305,11 +252,11 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
                 "ElevenLabs Realtime supplies its own language model and speech services; "
                 "remove --llm-provider, --llm-model, and --tts-provider overrides."
             )
-        _api_key, voice, model = load_elevenlabs_realtime_settings()
-        input_language = args.realtime_input_language
-        client_secret = create_elevenlabs_realtime_secret(
-            _api_key, voice, model, input_language=input_language,
+        from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
+            create_client_secret,
         )
+        realtime_settings = load_elevenlabs_realtime_settings(args.realtime_input_language)
+        client_secret = create_client_secret(realtime_settings)
         from backend.modules.voice_agent.infrastructure.local_voice import (
             assemble_elevenlabs_realtime_worker,
             build_elevenlabs_realtime_service,
@@ -319,7 +266,10 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
             return assemble_elevenlabs_realtime_worker(
                 transport,
                 build_elevenlabs_realtime_service(
-                    client_secret, voice=voice, model=model, input_language=input_language,
+                    client_secret,
+                    voice=realtime_settings.voice_id,
+                    model=realtime_settings.model,
+                    input_language=realtime_settings.input_language,
                 ),
                 measure=args.measure,
                 verbose=args.verbose,

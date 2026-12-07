@@ -12,6 +12,8 @@ The existing laptop pipeline keeps its speech recognition, language model, and s
 
 Keep the existing pipeline as the default and add an explicit `--voice-mode elevenlabs-realtime` option for laptop use. Reuse Pipecat's OpenAI Realtime transport implementation with ElevenLabs' websocket endpoint. Mint a short-lived session credential on the host using `ELEVENLABS_API_KEY`; do not place the API key in websocket headers or logs. Use the configured ElevenLabs voice ID and default to `eleven_realtime_v1_mini`.
 
+The ElevenLabs HTTP request, session payload, credential response validation, and provider error mapping belong to a voice-agent infrastructure adapter. The CLI loads environment configuration and wires that adapter with the Realtime websocket service.
+
 Realtime mode does not use the local wake phrase gate, personal-memory capability, or host-local date/time assistant. Its microphone stream is sent to ElevenLabs for the lifetime of the mode. Keep the existing pipeline available for users who need those local behaviors or want offline operation.
 
 ## Consequences
