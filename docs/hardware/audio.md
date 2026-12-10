@@ -26,16 +26,18 @@ flowchart LR
 
 GPIO6 carries INMP441 data. Leave the touchscreen `T_IRQ` pin unconnected; the firmware polls the XPT2046 over SPI so the touchscreen and microphone can operate together.
 
-### USB serial microphone monitor
+### USB microphone input to the voice agent
 
-The host application's `--serial-monitor` mode receives the project's PCM stream and plays it through the selected laptop output. It bypasses speech recognition and response generation. Close Arduino Serial Monitor before starting the host command so it releases the board's port.
+Upload the audio-only firmware and run the host voice pipeline with the board microphone as input. AI replies use the configured speech synthesis provider and play through the selected laptop speaker. By default, the voice agent waits for its wake phrase; pass `--always-listen` for a bench conversation without the wake phrase. Close Arduino Serial Monitor before starting so it releases the board's port.
 
 ```powershell
 python -m platformio run -e esp32-s3-audio-monitor -t upload --upload-port COM8
-.\.venv\Scripts\python.exe -m backend.main --serial-monitor COM8
+.\.venv\Scripts\python.exe -m backend.main --serial-input COM8 --profile gemini
 ```
 
-Replace `COM8` if Windows assigned a different port. The app uses the default laptop speaker; choose another output with `--output-device` after listing devices with `python -m backend.main --list-devices`. Press `Ctrl+C` to stop.
+Replace `COM8` if Windows assigned a different port. This example selects the configured Gemini language model with local Whisper and Piper speech. Remove `--profile gemini` to use the default local Ollama model. By default, the voice agent waits for its wake phrase; pass `--always-listen` only when intentionally testing without one. Choose another output with `--output-device` after listing devices with `python -m backend.main --list-devices`. Press `Ctrl+C` to stop.
+
+For a raw microphone-to-speaker check that bypasses speech recognition and response generation, use the separate `--serial-monitor COM8` diagnostic mode.
 
 ## MAX98357A amplifier and speaker
 

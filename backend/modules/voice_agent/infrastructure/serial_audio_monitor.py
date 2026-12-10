@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import time
-
-
-SAMPLE_RATE = 16_000
-SERIAL_BAUD_RATE = 921_600
-FRAME_BYTES = 512
-START_COMMAND = b"a"
-STOP_COMMAND = b"x"
-STREAM_HEADER = b"MIC1 16000"
+from backend.modules.voice_agent.infrastructure.serial_audio_protocol import (
+    FRAME_BYTES,
+    SAMPLE_RATE,
+    STOP_COMMAND,
+    open_inmp441_stream,
+)
 
 
 def run_serial_audio_monitor(port_name: str, output_device_index: int | None = None) -> None:
@@ -22,28 +19,7 @@ def run_serial_audio_monitor(port_name: str, output_device_index: int | None = N
     serial_port = None
     output = None
     try:
-        serial_port = serial.Serial(
-            port=port_name,
-            baudrate=SERIAL_BAUD_RATE,
-            timeout=0.5,
-            write_timeout=2.0,
-            dsrdtr=False,
-            rtscts=False,
-        )
-        serial_port.dtr = False
-        serial_port.rts = False
-        time.sleep(2.0)
-        serial_port.reset_input_buffer()
-        serial_port.write(START_COMMAND)
-        serial_port.flush()
-
-        deadline = time.monotonic() + 5.0
-        while time.monotonic() < deadline:
-            line = serial_port.readline().strip()
-            if line == STREAM_HEADER:
-                break
-        else:
-            raise RuntimeError(f"No INMP441 audio stream started on {port_name}.")
+        serial_port = open_inmp441_stream(port_name)
 
         output = audio.open(
             format=pyaudio.paInt16,

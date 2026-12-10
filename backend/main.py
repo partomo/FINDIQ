@@ -59,6 +59,11 @@ def parse_arguments() -> argparse.Namespace:
         metavar="PORT",
         help="Play live INMP441 audio from a USB serial port through the host speaker.",
     )
+    mode.add_argument(
+        "--serial-input",
+        metavar="PORT",
+        help="Use live INMP441 audio from a USB serial port as voice-agent input.",
+    )
     parser.add_argument(
         "--profile",
         choices=tuple(VOICE_PROFILES),
@@ -327,37 +332,44 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
 
 
 async def run_voice(args: argparse.Namespace) -> None:
-    from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
     from pipecat.workers.runner import WorkerRunner
 
     from backend.modules.voice_agent.application.turns import TurnCoordinator
 
     build_worker = voice_worker_factory(args, enable_personal_memory=True)
-    transport = LocalAudioTransport(
-        LocalAudioTransportParams(
-            audio_in_enabled=True,
-            audio_out_enabled=True,
-            input_device_index=args.input_device,
-            output_device_index=args.output_device,
+    if args.serial_input:
+        from backend.modules.voice_agent.infrastructure.serial_voice_transport import SerialAudioTransport
+
+        transport = SerialAudioTransport(args.serial_input, output_device_index=args.output_device)
+    else:
+        from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
+
+        transport = LocalAudioTransport(
+            LocalAudioTransportParams(
+                audio_in_enabled=True,
+                audio_out_enabled=True,
+                input_device_index=args.input_device,
+                output_device_index=args.output_device,
+            )
         )
-    )
     coordinator = TurnCoordinator(always_listen=args.always_listen)
     worker = build_worker(transport, coordinator)
 
     @worker.event_handler("on_pipeline_started")
     async def on_pipeline_started(_worker, _frame):
+        audio_source = f"INMP441 on {args.serial_input}" if args.serial_input else "the laptop microphone"
         if args.voice_mode == "elevenlabs-realtime":
             print(
-                "ElevenLabs Realtime is ready. Microphone audio is streamed to ElevenLabs; "
+                f"ElevenLabs Realtime is ready. Audio from {audio_source} is streamed to ElevenLabs; "
                 "local wake phrase and personal memory are disabled. Ctrl+C to stop.",
                 flush=True,
             )
         elif args.always_listen:
-            print("Fındıq is ready. Speak Persian or English. Ctrl+C to stop.", flush=True)
+            print(f"Fındıq is ready. Speak Persian or English into {audio_source}. Ctrl+C to stop.", flush=True)
         else:
             print(
-                "Fındıq is ready. Say Fandoq, salam or dorood in Persian, "
-                "or Fandog or a greeting in English. Ctrl+C to stop.",
+                f"Fındıq is ready. Say Fandoq, salam or dorood in Persian, "
+                f"or Fandog or a greeting in English into {audio_source}. Ctrl+C to stop.",
                 flush=True,
             )
 

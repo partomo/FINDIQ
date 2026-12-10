@@ -139,7 +139,7 @@ The selected board is an ESP32-S3 UNO with a 2.8-inch SPI TFT and touchscreen, a
 
 ### Connection and testing
 
-To check the INMP441 over USB without the network robot pipeline, upload the project firmware and start live laptop playback. This bench mode forwards microphone audio directly to the selected host speaker; it does not run speech recognition or generate an assistant response. See the [INMP441 wiring and monitor steps](docs/hardware/audio.md#inmp441-digital-microphone).
+To run Fındıq's voice agent with the INMP441 over USB, upload the audio-monitor firmware and start `python -m backend.main --serial-input COM8 --profile gemini`. The normal speech-recognition, AI response and speech-synthesis pipeline will use the board microphone and play replies through the selected laptop speaker. The CLI normally uses local Ollama; select a profile when using a different configured provider. See the [INMP441 wiring and live voice steps](docs/hardware/audio.md#usb-microphone-input-to-the-voice-agent).
 
 The host listens on `127.0.0.1:8765` by default. To accept a compatible network device, start the host on the laptop's LAN interface. The example binds all interfaces. Use the laptop's actual LAN address in the device endpoint, `ws://<laptop-ip>:8765/ws/robot`.
 
