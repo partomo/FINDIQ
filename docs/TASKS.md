@@ -97,11 +97,11 @@ Exercise the display and both touch interfaces on the documented UNO wiring.
 
 [GitHub issue #8](https://github.com/partomo/FINDIQ/issues/8)
 
-Build and test the MAX9814 input and MAX98357A output paths using the verified pin map.
+Build and test the INMP441 I²S input and MAX98357A output paths using the verified pin map.
 
 **Prerequisites** T06. [Specification](../docs/hardware/audio.md)
 
-- [ ] Measure microphone DC bias and peaks, check clipping, remove the offset and produce intelligible 16 kHz mono signed 16-bit little-endian PCM, including with Wi-Fi active.
+- [ ] Check the INMP441 I²S levels, clipping, and intelligible 16 kHz mono signed 16-bit little-endian PCM, including with Wi-Fi active.
 - [ ] Start the matched speaker at low volume. Verify channel selection, volume adjustment, both output leads and rail stability while playing a test tone.
 
 ## Physical robot integration

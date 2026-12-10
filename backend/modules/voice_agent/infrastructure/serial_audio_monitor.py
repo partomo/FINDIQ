@@ -62,7 +62,7 @@ def run_serial_audio_monitor(port_name: str, output_device_index: int | None = N
             pending.extend(serial_port.read(FRAME_BYTES))
             playable_bytes = len(pending) & ~1
             if playable_bytes:
-                output.write(pending[:playable_bytes], exception_on_underflow=False)
+                output.write(bytes(pending[:playable_bytes]), exception_on_underflow=False)
                 del pending[:playable_bytes]
     finally:
         if serial_port is not None and serial_port.is_open:

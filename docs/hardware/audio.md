@@ -2,30 +2,18 @@
 
 [Hardware assembly](README.md) · [Board and power](board-and-power.md)
 
-## MAX9814 analog microphone
+## INMP441 digital microphone
 
-The firmware diagnostic samples GPIO4 at 16 kHz, estimates and subtracts each DMA block's DC offset, and reports RMS and peak levels over serial. The capture output is centered PCM16 in memory for future WebSocket framing. Send `t` over serial to play a quiet 440 Hz tone through the MAX98357A. Confirm gain, clipping, channel routing, and output level with the physical modules before streaming or increasing tone amplitude.
+The firmware reads the INMP441 as a standard I²S master receiver at 16 kHz with 32-bit slots. It converts the left-channel samples to mono signed 16-bit little-endian PCM and reports RMS and peak levels over serial. The microphone supply must be 3.3 V; do not connect it to 5 V.
 
 ```mermaid
 flowchart LR
-    rail["Verified 3.3 V rail"] -->|VDD / VCC| microphone["MAX9814 breakout"]
+    rail["ESP32-S3 3V3"] -->|VDD| microphone["INMP441"]
     ground["Common GND"] ---|GND| microphone
-    microphone -->|OUT| adc["UNO IO4 / GPIO4 · ADC1"]
+    board["ESP32-S3 UNO"] -->|IO4 · GPIO4| microphone
+    board -->|IO5 · GPIO5| microphone
+    microphone -->|SD to IO6 · GPIO6| board
 ```
-
-| Breakout pin | Connect to |
-| --- | --- |
-| `VDD` / `VCC` | The 3.3 V rail after confirming the breakout's supply range |
-| `GND` | Common ground |
-| `OUT` | `IO4` (GPIO4, ADC1_CH3) |
-
-Start with the breakout's factory gain and attack/release settings. Keep the analog lead short and away from the amplifier's speaker leads. With the speaker quiet, check the idle DC bias, then inspect the signal during speech. The ADC input range and attenuation must accommodate the measured peaks without clipping. A breakout built like Adafruit's MAX9814 board has an output centered around 1.25 V and can swing about 2 V peak to peak. Verify the behavior of the breakout in hand. [Analog Devices MAX9814 datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/MAX9814.pdf) · [Adafruit MAX9814 breakout specifications](https://learn.adafruit.com/adafruit-agc-electret-microphone-amplifier-max9814)
-
-For the capture check, inspect ADC samples in quiet and while speaking. Center the captured signal by removing the DC offset and verify that the resulting audio is intelligible. The robot's integration target is 16 kHz mono signed 16-bit little-endian PCM. Repeat the check with Wi-Fi active. [Espressif ADC continuous mode](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/adc_continuous.html)
-
-## INMP441 USB microphone monitor
-
-For a bench monitor with an INMP441, the firmware can stream live PCM over the board's USB serial connection. The host plays the microphone signal through its selected output device. This monitor bypasses speech recognition and response generation; it is intended to confirm microphone capture and the laptop playback path.
 
 | INMP441 pin | Connect to |
 | --- | --- |
@@ -34,18 +22,20 @@ For a bench monitor with an INMP441, the firmware can stream live PCM over the b
 | `SCK` / `BCLK` | `IO4` (GPIO4) |
 | `WS` / `LRCLK` | `IO5` (GPIO5) |
 | `SD` | `IO6` (GPIO6) |
-| `L/R` | `GND` for the left channel |
+| `L/R` | `GND` to select the left channel |
 
-Keep the microphone supply at 3.3 V. With only this microphone connected, GPIO6 is available; it is also assigned to the optional touchscreen interrupt in the current board map. Disconnect or remap that signal before using both peripherals together.
+GPIO6 carries INMP441 data. Leave the touchscreen `T_IRQ` pin unconnected; the firmware polls the XPT2046 over SPI so the touchscreen and microphone can operate together.
 
-Build and upload this standalone test firmware with PlatformIO, then run the host monitor from the repository root. Replace `COM8` if Windows assigned a different port. Close Arduino Serial Monitor first so it does not hold the port open.
+### USB serial microphone monitor
+
+The host application's `--serial-monitor` mode receives the project's PCM stream and plays it through the selected laptop output. It bypasses speech recognition and response generation. Close Arduino Serial Monitor before starting the host command so it releases the board's port.
 
 ```powershell
-python -m platformio run -d firmware/inmp441_monitor -t upload --upload-port COM8
+python -m platformio run -e esp32-s3-audio-monitor -t upload --upload-port COM8
 .\.venv\Scripts\python.exe -m backend.main --serial-monitor COM8
 ```
 
-The host monitor plays 16 kHz mono PCM through the default laptop speaker. Press `Ctrl+C` to stop. If needed, choose another host output using `--output-device` after listing devices with `python -m backend.main --list-devices`.
+Replace `COM8` if Windows assigned a different port. The app uses the default laptop speaker; choose another output with `--output-device` after listing devices with `python -m backend.main --list-devices`. Press `Ctrl+C` to stop.
 
 ## MAX98357A amplifier and speaker
 

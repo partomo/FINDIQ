@@ -7,7 +7,7 @@ Bring up the first physical Fındıq on the bench before mounting it in an enclo
 | Role | Saba AI reference | Fındıq |
 | --- | --- | --- |
 | Board | ESP32-S3 SuperMini | ESP32-S3 UNO with an `ESP32-S3-WROOM` module marked `N16R8`. Nominal capacity is 16 MB of flash and 8 MB of PSRAM. |
-| Microphone | INMP441 digital microphone over I²S | MAX9814 analog microphone breakout. |
+| Microphone | INMP441 digital microphone over I²S | INMP441 digital microphone over I²S. |
 | Display | Monochrome SSD1306 over I²C | 2.8-inch TJCTM24028 V1.1 color display with an ILI9341 controller, a 240 × 320 resolution, and an SPI interface. |
 | Touch | TTP223 | One TTP223 sensor and the touch panel on the TJCTM24028 display. |
 | Audio output | MAX98357A I²S amplifier and built-in speaker | MAX98357A mono I²S amplifier and a built-in speaker with a known impedance and power rating. |

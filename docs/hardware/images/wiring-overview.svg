@@ -133,7 +133,7 @@
     <text x="62" y="251" class="note">Verify rails before wiring</text>
     <use href="#powerPin" x="360" y="312"/>
     <text x="62" y="306" class="label power-text">3V3 rail</text>
-    <text x="62" y="330" class="pin">MAX9814 and TTP223 VCC</text>
+    <text x="62" y="330" class="pin">INMP441 and TTP223 supply</text>
     <use href="#groundPin" x="360" y="370"/>
     <text x="62" y="376" class="label">Common GND</text>
     <text x="62" y="403" class="pin">Join the module grounds.</text>
@@ -149,14 +149,15 @@
     <use href="#sensorPin" x="360" y="622"/>
   </g>
 
-  <g aria-label="MAX9814 analog microphone on IO4">
+  <g aria-label="INMP441 digital I2S microphone">
     <rect x="40" y="681" width="320" height="166" rx="18" fill="#382c25" stroke="#997951" stroke-width="2"/>
-    <text x="62" y="724" class="part">MAX9814</text>
-    <text x="62" y="751" class="note">Analog microphone</text>
+    <text x="62" y="724" class="part">INMP441</text>
+    <text x="62" y="751" class="note">Digital I2S microphone</text>
     <circle cx="298" cy="747" r="30" fill="#d5dde5" stroke="#879aab" stroke-width="3"/>
     <circle cx="298" cy="747" r="8" fill="#343a43"/>
-    <text x="62" y="798" class="label mic-text">OUT → IO4 / ADC1</text>
-    <use href="#micPin" x="360" y="792"/>
+    <text x="62" y="792" class="label mic-text">SCK IO4 · WS IO5</text>
+    <text x="62" y="817" class="label mic-text">SD IO6 · L/R GND</text>
+    <use href="#micPin" x="360" y="808"/>
   </g>
 
   <g aria-label="TJCTM24028 V1.1 rear header in photo order">
@@ -229,6 +230,6 @@
 
   <rect x="40" y="883" width="940" height="125" rx="18" fill="#202c3b" stroke="#526982" stroke-width="2"/>
   <text x="62" y="922" class="label">Optional signals and supply checks</text>
-  <text x="62" y="950" class="pin">* T_IRQ → IO6 if using interrupts. TFT SDO → IO13 after checking shared MISO.</text>
+  <text x="62" y="950" class="pin">* Leave T_IRQ open; touch is SPI-polled. TFT SDO → IO13 after checking shared MISO.</text>
   <text x="62" y="978" class="pin">Verify the TFT VCC and LED supply on the breakout. Follow the bench checks before applying power.</text>
 </svg>

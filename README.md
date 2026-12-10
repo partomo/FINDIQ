@@ -135,11 +135,11 @@ If startup reports `HTTP 401`, ElevenLabs has rejected the API key before openin
 
 ## Physical robot integration
 
-The selected board is an ESP32-S3 UNO with a 2.8-inch SPI TFT and touchscreen, a TTP223 touch sensor, a MAX9814 analog microphone and a MAX98357A amplifier. The bench firmware prints touch events and microphone levels over serial. Serial commands can display face states or play a test tone. Follow the illustrated guide for the pin assignments, power checks and assembly sequence. [Wiring and assembly](docs/hardware/README.md) · [Firmware configuration](firmware/platformio.ini)
+The selected board is an ESP32-S3 UNO with a 2.8-inch SPI TFT and touchscreen, a TTP223 touch sensor, an INMP441 digital I²S microphone and a MAX98357A amplifier. The bench firmware prints touch events and microphone levels over serial. Serial commands can display face states or play a test tone. Follow the illustrated guide for the pin assignments, power checks and assembly sequence. [Wiring and assembly](docs/hardware/README.md) · [Firmware configuration](firmware/platformio.ini)
 
 ### Connection and testing
 
-To check an INMP441 over USB without the network robot pipeline, upload the standalone monitor firmware and start live laptop playback. This bench mode forwards microphone audio directly to the selected host speaker; it does not run speech recognition or generate an assistant response. See the [INMP441 wiring and monitor steps](docs/hardware/audio.md#inmp441-usb-microphone-monitor).
+To check the INMP441 over USB without the network robot pipeline, upload the project firmware and start live laptop playback. This bench mode forwards microphone audio directly to the selected host speaker; it does not run speech recognition or generate an assistant response. See the [INMP441 wiring and monitor steps](docs/hardware/audio.md#inmp441-digital-microphone).
 
 The host listens on `127.0.0.1:8765` by default. To accept a compatible network device, start the host on the laptop's LAN interface. The example binds all interfaces. Use the laptop's actual LAN address in the device endpoint, `ws://<laptop-ip>:8765/ws/robot`.
 

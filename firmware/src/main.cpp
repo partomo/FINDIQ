@@ -1,14 +1,18 @@
 #include <Arduino.h>
+#ifndef AUDIO_MONITOR_ONLY
 #include <SPI.h>
 #include <TFT_eSPI.h>
 #include <XPT2046_Touchscreen.h>
+#endif
 
 #include "audio_diagnostic.h"
+#ifndef AUDIO_MONITOR_ONLY
 #include "robot_display.h"
+#endif
 
 namespace {
+#ifndef AUDIO_MONITOR_ONLY
 constexpr int kTouchCs = 8;
-constexpr int kTouchIrq = 6;
 constexpr int kTtp223 = 7;
 constexpr uint32_t kDebounceMs = 35;
 constexpr uint32_t kHoldMs = 700;
@@ -16,7 +20,7 @@ constexpr int kWidth = 240;
 constexpr int kHeight = 320;
 
 TFT_eSPI display;
-XPT2046_Touchscreen touchscreen(kTouchCs, kTouchIrq);
+XPT2046_Touchscreen touchscreen(kTouchCs);
 bool stableTouch = false;
 bool stableTtp = false;
 bool lastTouch = false;
@@ -27,8 +31,12 @@ uint32_t ttpPressedAt = 0;
 bool ttpHeld = false;
 RobotDisplay robotDisplay;
 
+void drawDiagnostic();
+#endif
+
 void handleSerialCommand(char command) {
     switch (command) {
+#ifndef AUDIO_MONITOR_ONLY
         case 'i': robotDisplay.setState(FaceState::Idle); break;
         case 'l': robotDisplay.setState(FaceState::Listening); break;
         case 'p': robotDisplay.setState(FaceState::Processing); break;
@@ -36,11 +44,17 @@ void handleSerialCommand(char command) {
         case 'm': robotDisplay.setState(FaceState::MicrophoneOff); break;
         case 'e': robotDisplay.setState(FaceState::Error); break;
         case 'b': robotDisplay.blink(); break;
+#endif
         case 't': playAudioTestTone(); break;
+        case 'a': startAudioMonitor(); break;
+        case 'x': stopAudioMonitor(); break;
+#ifndef AUDIO_MONITOR_ONLY
         case 'd': drawDiagnostic(); break;
+#endif
     }
 }
 
+#ifndef AUDIO_MONITOR_ONLY
 void drawDiagnostic() {
     display.fillScreen(TFT_BLACK);
     display.setRotation(0);
@@ -93,36 +107,45 @@ void pollTtp223(uint32_t now) {
     }
     if (stableTtp) return;
 }
+#endif
 }
 
 void setup() {
-    Serial.begin(115200);
+    Serial.begin(921600);
+#ifndef AUDIO_MONITOR_ONLY
     pinMode(kTtp223, INPUT);
     SPI.begin(12, 13, 11);
     display.init();
     touchscreen.begin(SPI);
     drawDiagnostic();
     robotDisplay.begin(display);
+#endif
     if (!startAudioDiagnostic()) {
         Serial.println("Audio diagnostic initialization failed");
     }
+#ifdef AUDIO_MONITOR_ONLY
+    Serial.println("INMP441 audio monitor ready");
+#else
     Serial.println("Display and touch diagnostic ready");
+#endif
 }
 
 void loop() {
+#ifndef AUDIO_MONITOR_ONLY
     const uint32_t now = millis();
-    pollTouch(now);
-    pollTtp223(now);
+#endif
     if (Serial.available()) handleSerialCommand(Serial.read());
-    robotDisplay.update(now);
-    static uint32_t lastAudioReport = 0;
-    if (now - lastAudioReport >= 250) {
-        pollAudioDiagnostic();
-        lastAudioReport = now;
+#ifndef AUDIO_MONITOR_ONLY
+    if (!isAudioMonitorActive()) {
+        pollTouch(now);
+        pollTtp223(now);
+        robotDisplay.update(now);
     }
-    if (stableTtp && !ttpHeld && now - ttpPressedAt >= kHoldMs) {
+    if (!isAudioMonitorActive() && stableTtp && !ttpHeld && now - ttpPressedAt >= kHoldMs) {
         ttpHeld = true;
         Serial.println("ttp223 hold");
     }
-    delay(8);
+#endif
+    pollAudioDiagnostic();
+    delay(1);
 }
