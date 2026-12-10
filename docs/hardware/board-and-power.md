@@ -6,13 +6,16 @@
 
 1. Read the revision on the UNO board and the marking on the metal module. On the ESP32-S3-WROOM-1, `N16R8` denotes 16 MB of flash and 8 MB of PSRAM. The marking identifies the module. Use the UNO board's own schematic or pinout to identify its headers. [Espressif ESP32-S3-WROOM-1 datasheet](https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf#page=3)
 2. Orient the board with USB at the top, as shown in the [wiring drawing](README.md#connection-overview). Read the `IO` labels on the outer headers. If a label is ambiguous, verify the connection with a continuity meter while the board is unpowered.
-3. Use GPIO4, an ADC1 channel, for the microphone. Leave GPIO0, GPIO3, GPIO45, and GPIO46 available for strapping and GPIO26–GPIO37 for flash and octal PSRAM. The map also leaves GPIO19 and GPIO20 available for native USB. [Espressif GPIO reference](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/gpio.html)
+3. Use GPIO4 for the MAX9814 analog output or for INMP441 BCLK with GPIO5 as WS and GPIO6 as data. Leave GPIO0, GPIO3, GPIO45, and GPIO46 available for strapping and GPIO26–GPIO37 for flash and octal PSRAM. The map also leaves GPIO19 and GPIO20 available for native USB. [Espressif GPIO reference](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/gpio.html)
 
 The assignments below use labels visible in the supplied board views. Verify the wiring and signals during bench bring-up.
 
 | Peripheral | Signal | UNO header label and GPIO |
 | --- | --- | --- |
 | MAX9814 | `OUT` | `IO4` (GPIO4, ADC1_CH3) |
+| INMP441 monitor | `SCK` / `BCLK` | `IO4` (GPIO4) |
+| INMP441 monitor | `WS` / `LRCLK` | `IO5` (GPIO5) |
+| INMP441 monitor | `SD` | `IO6` (GPIO6) |
 | TTP223 | `OUT` | `IO7` (GPIO7) |
 | TFT and touchscreen | `SCK` / `T_CLK` | `IO12` (GPIO12) |
 | TFT and touchscreen | `SDI` / `T_DIN` | `IO11` (GPIO11) |
@@ -25,6 +28,8 @@ The assignments below use labels visible in the supplied board views. Verify the
 | MAX98357A | `BCLK` / `BCK` | `IO14` (GPIO14) |
 | MAX98357A | `LRC` / `LRCLK` / `WS` | `IO17` (GPIO17) |
 | MAX98357A | `DIN` | `IO18` (GPIO18) |
+
+The MAX9814 and INMP441 entries are alternate microphone setups. Do not connect both microphones to GPIO4 at the same time. The INMP441 data line shares GPIO6 with the optional touchscreen interrupt, so remap or disconnect that interrupt when using both peripherals.
 
 ## Check power before installing modules
 

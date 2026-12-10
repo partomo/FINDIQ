@@ -54,6 +54,11 @@ def parse_arguments() -> argparse.Namespace:
     )
     mode.add_argument("--list-devices", action="store_true", help="List local audio devices.")
     mode.add_argument("--robot", action="store_true", help="Serve the robot WebSocket endpoint.")
+    mode.add_argument(
+        "--serial-monitor",
+        metavar="PORT",
+        help="Play live INMP441 audio from a USB serial port through the host speaker.",
+    )
     parser.add_argument(
         "--profile",
         choices=tuple(VOICE_PROFILES),
@@ -395,6 +400,12 @@ def main() -> int:
 
             app = create_robot_app(voice_worker_factory(args))
             uvicorn.run(app, host=args.robot_bind, port=args.robot_port, ws_max_size=65536)
+        elif args.serial_monitor:
+            from backend.modules.voice_agent.infrastructure.serial_audio_monitor import (
+                run_serial_audio_monitor,
+            )
+
+            run_serial_audio_monitor(args.serial_monitor, output_device_index=args.output_device)
         else:
             asyncio.run(run_voice(args))
         return 0

@@ -23,6 +23,30 @@ Start with the breakout's factory gain and attack/release settings. Keep the ana
 
 For the capture check, inspect ADC samples in quiet and while speaking. Center the captured signal by removing the DC offset and verify that the resulting audio is intelligible. The robot's integration target is 16 kHz mono signed 16-bit little-endian PCM. Repeat the check with Wi-Fi active. [Espressif ADC continuous mode](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/adc_continuous.html)
 
+## INMP441 USB microphone monitor
+
+For a bench monitor with an INMP441, the firmware can stream live PCM over the board's USB serial connection. The host plays the microphone signal through its selected output device. This monitor bypasses speech recognition and response generation; it is intended to confirm microphone capture and the laptop playback path.
+
+| INMP441 pin | Connect to |
+| --- | --- |
+| `VDD` | ESP32-S3 `3V3` |
+| `GND` | Common ground |
+| `SCK` / `BCLK` | `IO4` (GPIO4) |
+| `WS` / `LRCLK` | `IO5` (GPIO5) |
+| `SD` | `IO6` (GPIO6) |
+| `L/R` | `GND` for the left channel |
+
+Keep the microphone supply at 3.3 V. With only this microphone connected, GPIO6 is available; it is also assigned to the optional touchscreen interrupt in the current board map. Disconnect or remap that signal before using both peripherals together.
+
+Build and upload this standalone test firmware with PlatformIO, then run the host monitor from the repository root. Replace `COM8` if Windows assigned a different port. Close Arduino Serial Monitor first so it does not hold the port open.
+
+```powershell
+python -m platformio run -d firmware/inmp441_monitor -t upload --upload-port COM8
+.\.venv\Scripts\python.exe -m backend.main --serial-monitor COM8
+```
+
+The host monitor plays 16 kHz mono PCM through the default laptop speaker. Press `Ctrl+C` to stop. If needed, choose another host output using `--output-device` after listing devices with `python -m backend.main --list-devices`.
+
 ## MAX98357A amplifier and speaker
 
 Confirm the `MAX98357A` marking for standard I²S. Record the speaker model, impedance, and power rating from its label and verify that the speaker suits the chosen amplifier supply and expected output. Saba's reference circuit uses a 4 Ω, 3 W speaker. The MAX98357A datasheet lists 3.2 W into 4 Ω at 5 V and 10% THD+N. Keep playback within the actual speaker's rating. [Analog Devices MAX98357A datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/MAX98357A-MAX98357B.pdf#page=5) · [Saba speaker circuit](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/HARDWARE.md#43-audio-amplifier-interface-max98357a-i2s1-tx)

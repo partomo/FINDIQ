@@ -139,6 +139,8 @@ The selected board is an ESP32-S3 UNO with a 2.8-inch SPI TFT and touchscreen, a
 
 ### Connection and testing
 
+To check an INMP441 over USB without the network robot pipeline, upload the standalone monitor firmware and start live laptop playback. This bench mode forwards microphone audio directly to the selected host speaker; it does not run speech recognition or generate an assistant response. See the [INMP441 wiring and monitor steps](docs/hardware/audio.md#inmp441-usb-microphone-monitor).
+
 The host listens on `127.0.0.1:8765` by default. To accept a compatible network device, start the host on the laptop's LAN interface. The example binds all interfaces. Use the laptop's actual LAN address in the device endpoint, `ws://<laptop-ip>:8765/ws/robot`.
 
 ```powershell
