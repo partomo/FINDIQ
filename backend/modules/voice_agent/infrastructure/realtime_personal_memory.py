@@ -1,0 +1,56 @@
+"""Expose the laptop personal-memory capability as an ElevenLabs Realtime tool."""
+
+from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
+from pipecat.services.llm_service import FunctionCallParams
+
+from backend.modules.personal_memory.application.assistant import PersonalMemoryAssistant
+
+
+def build_realtime_personal_memory_tool(
+    assistant: PersonalMemoryAssistant,
+) -> FunctionSchema:
+    """Build a tool that routes spoken memory commands through local validation and storage."""
+
+    async def manage_personal_memory(params: FunctionCallParams) -> None:
+        arguments = params.arguments
+        request = arguments.get("request")
+        language = arguments.get("language")
+        if not isinstance(request, str) or not request.strip():
+            result = {
+                "handled": False,
+                "reply": "The memory request was empty; do not change memory.",
+            }
+        else:
+            reply = assistant.handle(request, "fa" if language == "fa" else "en")
+            if reply is None:
+                result = {
+                    "handled": False,
+                    "reply": "No personal-memory operation was recognized; do not change memory.",
+                }
+            else:
+                result = {"handled": True, "reply": reply.text}
+
+        await params.result_callback(result)
+
+    return FunctionSchema(
+        name="manage_personal_memory",
+        description=(
+            "Use for the user's request to save, recall, update, forget, or list personal memory, "
+            "for a supported profile fact that may need a save proposal, or to answer yes/no to a "
+            "pending save confirmation. Pass the user's exact latest utterance without paraphrasing. "
+            "The local application validates and authorizes any write. Speak the returned reply faithfully."
+        ),
+        properties={
+            "request": {
+                "type": "string",
+                "description": "The exact latest user utterance related to personal memory.",
+            },
+            "language": {
+                "type": "string",
+                "enum": ["fa", "en"],
+                "description": "The language of the user's utterance.",
+            },
+        },
+        required=["request", "language"],
+        handler=manage_personal_memory,
+    )

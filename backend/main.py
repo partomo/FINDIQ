@@ -14,7 +14,7 @@ from urllib.request import urlopen
 DEFAULT_OLLAMA_MODEL = "gemma3:4b"
 DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
 DEFAULT_ELEVENLABS_MODEL = "eleven_v4_turbo"
-DEFAULT_ELEVENLABS_REALTIME_MODEL = "eleven_realtime_v1_mini"
+DEFAULT_ELEVENLABS_REALTIME_MODEL = "eleven_realtime_v1_max"
 DEFAULT_ELEVENLABS_VOICE_ID = "qPeipVnkS6aoQaI46B3h"
 VOICE_PROFILES = {
     "gemini": {
@@ -230,6 +230,8 @@ def load_elevenlabs_settings() -> tuple[str, str, str]:
 
 def load_elevenlabs_realtime_settings(
     input_language: str = "auto",
+    *,
+    personal_memory_enabled: bool = False,
 ) -> "ElevenLabsRealtimeSettings":
     """Load settings for ElevenLabs' end-to-end realtime voice agent."""
     from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
@@ -245,15 +247,36 @@ def load_elevenlabs_realtime_settings(
         raise RuntimeError("Set ELEVENLABS_VOICE_ID to use ElevenLabs Realtime.")
     if not model:
         raise RuntimeError("Set ELEVENLABS_REALTIME_MODEL to use ElevenLabs Realtime.")
+    if personal_memory_enabled and model != "eleven_realtime_v1_max":
+        raise RuntimeError(
+            "Realtime personal memory requires ELEVENLABS_REALTIME_MODEL=eleven_realtime_v1_max. "
+            "Update the setting in .env or the process environment."
+        )
     return ElevenLabsRealtimeSettings(
         api_key=api_key,
         voice_id=voice,
         model=model,
         input_language=input_language,
+        personal_memory_enabled=personal_memory_enabled,
+    )
+
+
+def build_personal_memory_assistant(memory_path: Path | None = None) -> "PersonalMemoryAssistant":
+    """Create the laptop-owned personal-memory application capability."""
+    from backend.modules.personal_memory.application.assistant import PersonalMemoryAssistant
+    from backend.modules.personal_memory.infrastructure.sqlite_repository import (
+        SQLitePersonalMemoryRepository,
+    )
+
+    return PersonalMemoryAssistant(
+        SQLitePersonalMemoryRepository(memory_path or DEFAULT_MEMORY_PATH)
     )
 
 
 def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bool = False):
+    personal_memory = (
+        build_personal_memory_assistant(args.memory_path) if enable_personal_memory else None
+    )
     if args.voice_mode == "elevenlabs-realtime":
         if args.robot:
             raise RuntimeError("ElevenLabs Realtime is currently available in laptop mode only.")
@@ -265,7 +288,10 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
         from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
             create_client_secret,
         )
-        realtime_settings = load_elevenlabs_realtime_settings(args.realtime_input_language)
+        realtime_settings = load_elevenlabs_realtime_settings(
+            args.realtime_input_language,
+            personal_memory_enabled=personal_memory is not None,
+        )
         client_secret = create_client_secret(realtime_settings)
         from backend.modules.voice_agent.infrastructure.local_voice import (
             assemble_elevenlabs_realtime_worker,
@@ -280,6 +306,7 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
                     voice=realtime_settings.voice_id,
                     model=realtime_settings.model,
                     input_language=realtime_settings.input_language,
+                    personal_memory=personal_memory,
                 ),
                 measure=args.measure,
                 verbose=args.verbose,
@@ -302,15 +329,6 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
         assemble_voice_worker, build_llm_service, build_stt, build_tts,
     )
     context_budget = args.context_budget or (6_000 if args.llm_provider == "gemini" else 2_400)
-    personal_memory = None
-    if enable_personal_memory:
-        from backend.modules.personal_memory.application.assistant import PersonalMemoryAssistant
-        from backend.modules.personal_memory.infrastructure.sqlite_repository import SQLitePersonalMemoryRepository
-
-        personal_memory = PersonalMemoryAssistant(
-            SQLitePersonalMemoryRepository(args.memory_path or DEFAULT_MEMORY_PATH)
-        )
-
     def build_worker(transport, coordinator):
         return assemble_voice_worker(
             transport,
@@ -361,7 +379,7 @@ async def run_voice(args: argparse.Namespace) -> None:
         if args.voice_mode == "elevenlabs-realtime":
             print(
                 f"ElevenLabs Realtime is ready. Audio from {audio_source} is streamed to ElevenLabs; "
-                "local wake phrase and personal memory are disabled. Ctrl+C to stop.",
+                "local wake phrase and host clock are disabled; personal memory is available. Ctrl+C to stop.",
                 flush=True,
             )
         elif args.always_listen:

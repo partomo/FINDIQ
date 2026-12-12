@@ -60,7 +60,7 @@ $env:OLLAMA_NO_CLOUD = '1'
 
 Use a clear command such as “Remember that my birthday is May 2” to save a supported fact immediately. If you mention a supported fact without a remember command, Fındıq asks before saving it; answer “yes” within 30 seconds. Ask “What is my birthday?” to recall it or say “Forget my birthday” to remove it. Personal memory commands also accept common Persian phrasing.
 
-Save notes with “Save a note: call the dentist”, list the latest three with “List my notes”, and remove one with “Delete note: call the dentist”. Facts and notes persist in the local SQLite file; recognized memory operations bypass the language-model provider. Their spoken replies use the selected TTS provider, so ElevenLabs receives reply text when cloud TTS is selected. The store is available in laptop mode only.
+Save notes with “Save a note: call the dentist”, list the latest three with “List my notes”, and remove one with “Delete note: call the dentist”. Facts and notes persist in the local SQLite file. In the standard pipeline, recognized memory operations bypass the language model. In Realtime, the model can call a memory tool backed by the same local application; only a reply or save proposal for a recognized memory interaction is returned to ElevenLabs for speech. The store is available in laptop mode only.
 
 ## Configuration
 
@@ -76,7 +76,7 @@ Pass options to `backend.main` when you start it. Use `--help` for the full list
 | Whisper device | `auto` | `--stt-device cpu` forces CPU. `--stt-device cuda` requires an NVIDIA GPU with CUDA 12 cuBLAS and cuDNN 9 runtime libraries available. On Windows, the application registers the CUDA DLL directories before initializing Whisper. |
 | English voice | `en_US-amy-medium` | Pass the same Piper voice identifier with `--voice` during preparation and at startup. |
 | Conversation context budget | 2,400 estimated units for Ollama; 6,000 for Gemini | Pass `--context-budget` to override the selected provider's default. Recent complete turns stay verbatim, and the current request is never rewritten. |
-| Personal memory database | `.local/personal-memory.sqlite3` | Pass `--memory-path` to choose another local SQLite file. Personal memory is available in laptop mode and is not exposed through the robot connection. |
+| Personal memory database | `.local/personal-memory.sqlite3` | Pass `--memory-path` to choose another local SQLite file. Personal memory is available in laptop mode, including Realtime, and is not exposed through the robot connection. |
 | Local Persian voice | Tiny-Ava Parisa | Runs at a calmer rate with a slight pitch increase; downloaded by `--prepare --tts-provider local`. |
 | ElevenLabs voice | FINDIQ Mini Robot 1.3 | The generated Persian voice is selected by default. Override it with `ELEVENLABS_VOICE_ID` to use another voice available to your API plan. The default model is `eleven_v4_turbo`; override it with `ELEVENLABS_MODEL`. |
 | Wake phrase and diagnostics | Wake phrase enabled | Use `--always-listen` to bypass the wake phrase on the laptop, `--verbose` for routing logs and Realtime input diagnostics, or `--measure` for per-turn timing. |
@@ -88,7 +88,7 @@ Edit `.env` in the project root and add the keys for the providers you use. If i
 ```dotenv
 GEMINI_API_KEY=your-gemini-api-key
 ELEVENLABS_API_KEY=your-elevenlabs-api-key
-ELEVENLABS_REALTIME_MODEL=eleven_realtime_v1_mini
+ELEVENLABS_REALTIME_MODEL=eleven_realtime_v1_max
 ```
 
 ### Run with Gemini
@@ -111,7 +111,7 @@ The `gemini-elevenlabs` profile selects local STT, Gemini as the LLM, and Eleven
 
 ### Run with ElevenLabs Realtime
 
-The `elevenlabs-realtime` profile uses ElevenLabs Realtime v1 Mini for speech recognition, turn-taking, response generation, and speech synthesis. It does not use Ollama, Gemini, the local STT/TTS pipeline, or the local wake-phrase gate. Microphone audio is streamed to ElevenLabs while the mode is running. Personal memory and host-local date/time answers are unavailable in this mode; use a pipeline profile for those features. This mode is currently laptop-only.
+The `elevenlabs-realtime` profile uses ElevenLabs Realtime v1 Max for speech recognition, turn-taking, response generation, speech synthesis, and tool calls. Max is selected so the agent can access the local personal-memory application. It does not use Ollama, Gemini, the local STT/TTS pipeline, the local wake-phrase gate, or host-local date/time answers. Microphone audio is streamed to ElevenLabs while the mode is running. The SQLite memory remains on the laptop; only the reply to a requested memory operation is returned to ElevenLabs for spoken output. This mode is currently laptop-only.
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 -m backend.main --profile elevenlabs-realtime --verbose
@@ -129,7 +129,7 @@ The three named profiles are:
 
 Without `--profile`, the existing default remains local STT, Ollama and local TTS. The direct provider flags remain available for other combinations. A profile cannot be combined with conflicting `--voice-mode`, `--llm-provider` or `--tts-provider` options.
 
-The generated `FINDIQ Mini Robot 1.3` voice is selected by default through `ELEVENLABS_VOICE_ID`. Set `ELEVENLABS_REALTIME_MODEL` to `eleven_realtime_v1_max` to choose the higher-capability model when it is available to your account. The application mints a short-lived session credential; the API key remains in `.env` and is not sent over the voice websocket.
+The generated `FINDIQ Mini Robot 1.3` voice is selected by default through `ELEVENLABS_VOICE_ID`. Realtime personal memory requires `eleven_realtime_v1_max`; if `ELEVENLABS_REALTIME_MODEL` is set to Mini, startup stops with a configuration error. Max has higher token rates than Mini, so check your account's remaining free usage and pricing before longer sessions. The application mints a short-lived session credential; the API key remains in `.env` and is not sent over the voice websocket.
 
 If startup reports `HTTP 401`, ElevenLabs has rejected the API key before opening a voice session. Create a fresh full API key in the ElevenLabs Developers settings, confirm it has the required API access, replace `ELEVENLABS_API_KEY` in `.env`, and restart. Do not paste the key into chat or commit it.
 
