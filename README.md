@@ -60,7 +60,7 @@ $env:OLLAMA_NO_CLOUD = '1'
 
 Use a clear command such as “Remember that my birthday is May 2” to save a supported fact immediately. If you mention a supported fact without a remember command, Fındıq asks before saving it; answer “yes” within 30 seconds. Ask “What is my birthday?” to recall it or say “Forget my birthday” to remove it. Personal memory commands also accept common Persian phrasing.
 
-Save notes with “Save a note: call the dentist”, list the latest three with “List my notes”, and remove one with “Delete note: call the dentist”. Facts and notes persist in the local SQLite file. In the standard pipeline, recognized memory operations bypass the language model. In Realtime, the model must check the memory tool before answering personal-fact or note questions, including casual questions such as “What is my name?”; only the relevant reply or save proposal is returned to ElevenLabs for speech. The store is available in laptop mode only.
+Save notes with “Save a note: call the dentist”, list the latest three with “List my notes”, and remove one with “Delete note: call the dentist”. Facts and notes persist in the local SQLite file. In the standard pipeline, recognized memory operations bypass the language model. In Realtime, the model checks memory only for the user's saved personal information or explicit memory commands; for general questions such as word meanings or translations, it answers normally without mentioning memory. For a memory lookup, it speaks one concise reply using the tool result. The store is available in laptop mode only.
 
 ## Configuration
 
