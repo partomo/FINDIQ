@@ -37,7 +37,7 @@ python -m platformio run -e esp32-s3-audio-monitor -t upload --upload-port COM8
 
 Replace `COM8` if Windows assigned a different port. This example selects the configured Gemini language model with local Whisper and Piper speech. Remove `--profile gemini` to use the default local Ollama model. By default, the voice agent waits for its wake phrase; pass `--always-listen` only when intentionally testing without one. Choose another output with `--output-device` after listing devices with `python -m backend.main --list-devices`. Press `Ctrl+C` to stop.
 
-In both the standard laptop pipeline and ElevenLabs Realtime, the host drops microphone frames while the selected laptop speaker is playing a reply. This prevents the INMP441 from feeding the reply back to the assistant; wait for playback to finish before speaking again.
+The standard laptop pipeline drops microphone frames while the selected laptop speaker is playing a reply. ElevenLabs Realtime instead applies WebRTC acoustic echo cancellation to the INMP441 stream using the laptop speaker audio as a reference, then leaves the microphone open for barge-in. Speak naturally over a response to interrupt it. Echo cancellation depends on room acoustics, speaker volume, and USB audio timing; use headphones or lower speaker volume if the model reacts to residual speaker echo.
 
 For a raw microphone-to-speaker check that bypasses speech recognition and response generation, use the separate `--serial-monitor COM8` diagnostic mode.
 

@@ -55,6 +55,11 @@ from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
 from backend.modules.voice_agent.infrastructure.realtime_personal_memory import (
     build_realtime_personal_memory_tool,
 )
+from backend.modules.voice_agent.infrastructure.realtime_echo_cancellation import (
+    EchoReferenceBuffer,
+    RealtimeEchoCanceller,
+    RealtimeEchoReferenceTap,
+)
 from backend.modules.voice_agent.infrastructure.turn_timing import TurnTimingObserver
 from backend.modules.personal_memory.application.assistant import PersonalMemoryAssistant
 
@@ -338,7 +343,11 @@ def build_elevenlabs_realtime_service(
                 transcription=realtime_events.InputAudioTranscription(
                     language=None if input_language == "auto" else input_language,
                 ),
-                turn_detection=realtime_events.SemanticTurnDetection(eagerness="medium"),
+                turn_detection=realtime_events.SemanticTurnDetection(
+                    eagerness="medium",
+                    create_response=True,
+                    interrupt_response=True,
+                ),
             ),
             output=realtime_events.AudioOutput(
                 format=realtime_events.PCMAudioFormat(),
@@ -480,12 +489,14 @@ def assemble_elevenlabs_realtime_worker(
     measure: bool = False,
     verbose: bool = False,
 ) -> PipelineWorker:
-    """Build a laptop worker whose Realtime model owns speech, turns, and replies."""
+    """Build a laptop worker with echo cancellation and speech barge-in for Realtime."""
+    echo_reference = EchoReferenceBuffer()
     pipeline = Pipeline(
         [
             transport.input(),
-            PlaybackAudioGate(),
+            RealtimeEchoCanceller(echo_reference),
             realtime,
+            RealtimeEchoReferenceTap(echo_reference),
             transport.output(),
         ]
     )

@@ -22,6 +22,7 @@ The longer-term product may run on an Android phone or another host. Those optio
 4. As a bilingual user, I want to switch languages between turns, so that I can converse in the language that fits each question.
 5. As a bilingual user, I want to choose local speech synthesis or optional ElevenLabs speech synthesis, so that I can trade offline availability for cloud voice quality while continuing to use Persian and English.
 5a. As a laptop user, I want an optional ElevenLabs Realtime voice mode, so that one cloud service can handle live speech recognition, turn-taking, response generation, and speech synthesis.
+5b. As a laptop user, I want to interrupt an ElevenLabs Realtime reply by speaking, so that I can correct or redirect Fındıq without waiting for it to finish.
 6. As a user, I want to say a supported Persian or English pronunciation of Fındıq's wake phrase, so that I can begin a turn by voice.
 7. As a user, I want to say the wake phrase and request in one utterance, so that Fındıq can answer without a separate acknowledgement step.
 8. As a user, I want to say only the wake phrase and receive a spoken acknowledgement, so that I know the listening window is open.
@@ -70,7 +71,7 @@ The longer-term product may run on an Android phone or another host. Those optio
 ## Implementation Decisions
 
 - The laptop host remains the first runnable product. It uses a Python modular monolith and the current Pipecat voice pipeline, with business behavior independent of audio, model and hardware adapters.
-- ElevenLabs Realtime is an opt-in laptop mode. It streams microphone audio to ElevenLabs while active, uses ElevenLabs' response model, supports the laptop personal-memory capability through a tool, and does not provide the local wake phrase or host-local date/time answers. The laptop host stops forwarding microphone frames while its selected speaker is playing a reply, so this path is half-duplex. The existing pipeline remains the default.
+- ElevenLabs Realtime is an opt-in laptop mode. It streams microphone audio to ElevenLabs while active, uses ElevenLabs' response model, supports the laptop personal-memory capability through a tool, and does not provide the local wake phrase or host-local date/time answers. The laptop host applies WebRTC acoustic echo cancellation using the speaker output reference, then forwards the cleaned microphone stream continuously so the remote turn detector can stop a reply when the user speaks. Echo suppression may need lower speaker volume or headphones in difficult rooms. The existing pipeline remains the default.
 - The host owns wake phrase recognition and conversation state. The first physical device sends idle microphone audio to the host while the microphone is enabled.
 - Supported wake phrases include the project name Fındıq with its Persian and English transcription variants, plus common English greetings (“hey”, “hi”, “hello”, “how are you”, “what's up”, “good morning”, “good afternoon”, “good evening”, “are you there?”, “wake up”) and Persian greetings (“سلام”, “درود”). Wake phrase detection is based on the transcript in the first release.
 - A wake-only turn opens a 30-second listening window and receives an acknowledgement. The laptop acknowledgement uses speech in the current conversation language. The physical robot says “Beepo!”.

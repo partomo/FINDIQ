@@ -13,6 +13,9 @@ _Avoid_: Session timeout, unless referring to the lifetime of the whole conversa
 **Turn**: One user utterance and the assistant response generated for it.
 _Avoid_: Request, when referring to the complete spoken exchange
 
+**Barge-in**: A user starting a new utterance while Fındıq is speaking, causing the current response to stop and the new turn to be handled.
+_Avoid_: Interruption, when referring to a user utterance rather than a pipeline cancellation event
+
 **Conversation summary**: A compact representation of older turns kept in host memory to preserve useful context during a long running session.
 _Avoid_: Personal memory, which refers to information the owner explicitly chooses to keep between host runs
 
