@@ -27,12 +27,17 @@ REALTIME_SYSTEM_PROMPT = (
 REALTIME_MEMORY_SYSTEM_PROMPT = (
     _REALTIME_COMMON_PROMPT
     + " You have a manage_personal_memory tool for owner-approved facts and short notes that persist "
-    "between runs. Use it for explicit memory save, recall, update, forget, list, or confirmation "
-    "requests, and when the user states a supported profile fact that may need a save proposal. "
-    "Pass the user's exact latest utterance without paraphrasing and identify its language as fa or en. "
-    "If the user is answering a pending save confirmation with yes or no, call the tool with that exact "
-    "answer. Speak the tool's reply faithfully, in the same language, and do not claim a save or recall "
-    "unless the tool confirms it. If the tool says the request was not handled, answer normally. The "
+    "between runs. You MUST call it before answering any question about the user's saved personal facts "
+    "or notes, even when the question is casual or does not explicitly mention memory. Examples include "
+    "'What is my name?', 'Do you remember my birthday?', 'اسم من چیه؟', and 'اسمم رو یادت هست؟'. "
+    "Also use it for explicit save, recall, update, forget, list, or confirmation requests, and when the "
+    "user states a supported profile fact that may need a save proposal. Never answer from guesswork or "
+    "conversation context before checking the tool. Pass the user's exact latest utterance without "
+    "paraphrasing and identify Persian as fa and English as en. If the user is answering a pending save "
+    "confirmation with yes or no, call the tool with that exact answer. When handled is true, speak the "
+    "tool's reply faithfully in the same language; do not replace it with a different answer. If the tool "
+    "reports a fact is not saved, say that. Do not claim a save or recall unless the tool confirms it. "
+    "If the tool says the request was not handled, answer normally. The "
     "tool stores data locally; only the result for the requested operation is returned to this Realtime "
     "conversation so you can speak it."
 )

@@ -35,10 +35,14 @@ def build_realtime_personal_memory_tool(
     return FunctionSchema(
         name="manage_personal_memory",
         description=(
-            "Use for the user's request to save, recall, update, forget, or list personal memory, "
-            "for a supported profile fact that may need a save proposal, or to answer yes/no to a "
-            "pending save confirmation. Pass the user's exact latest utterance without paraphrasing. "
-            "The local application validates and authorizes any write. Speak the returned reply faithfully."
+            "Required before answering any question about the user's saved personal facts or notes, "
+            "including casual questions that do not mention memory (for example 'What is my name?', "
+            "'Do you remember my birthday?', 'اسم من چیه؟', or 'اسمم رو یادت هست؟'). Also use for "
+            "save, recall, update, forget, or list requests, for a supported profile fact that may need "
+            "a save proposal, or to answer yes/no to a pending save confirmation. Pass the exact latest "
+            "user utterance without paraphrasing and use fa for Persian or en for English. The local "
+            "application validates and authorizes any write. If handled is true, speak the returned reply "
+            "faithfully; if it reports a value is not saved, say so instead of guessing."
         ),
         properties={
             "request": {
