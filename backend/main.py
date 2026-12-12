@@ -310,6 +310,7 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
                 ),
                 measure=args.measure,
                 verbose=args.verbose,
+                personal_memory_enabled=personal_memory is not None,
             )
 
         return build_realtime_worker

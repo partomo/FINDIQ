@@ -38,6 +38,8 @@ REALTIME_MEMORY_SYSTEM_PROMPT = (
     "checking the tool. Call the tool silently: do not announce or narrate "
     "that you are checking memory or describe any internal step. After the tool returns, give one "
     "concise spoken answer only; do not repeat it or add a second version. "
+    "For a saved-fact lookup, the tool reply is the stored value: speak only that value, with no label, "
+    "introduction, or comment about memory. "
     "Pass the user's exact latest utterance without "
     "paraphrasing and identify Persian as fa and English as en. If the user is answering a pending save "
     "confirmation with yes or no, call the tool with that exact answer. When handled is true, speak the "

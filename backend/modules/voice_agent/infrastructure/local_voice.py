@@ -53,6 +53,9 @@ from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
     REALTIME_SYSTEM_PROMPT,
 )
 from backend.modules.voice_agent.infrastructure.realtime_personal_memory import (
+    RealtimeMemoryQuestionTracker,
+    RealtimeMemorySpeechGate,
+    RealtimeMemorySpeechState,
     build_realtime_personal_memory_tool,
 )
 from backend.modules.voice_agent.infrastructure.realtime_echo_cancellation import (
@@ -488,17 +491,23 @@ def assemble_elevenlabs_realtime_worker(
     *,
     measure: bool = False,
     verbose: bool = False,
+    personal_memory_enabled: bool = False,
 ) -> PipelineWorker:
     """Build a laptop worker with echo cancellation and speech barge-in for Realtime."""
     echo_reference = EchoReferenceBuffer()
+    memory_state = RealtimeMemorySpeechState() if personal_memory_enabled else None
+    pipeline_processors: list[FrameProcessor] = [
+        transport.input(),
+        RealtimeEchoCanceller(echo_reference),
+    ]
+    if memory_state is not None:
+        pipeline_processors.append(RealtimeMemoryQuestionTracker(memory_state))
+    pipeline_processors.append(realtime)
+    if memory_state is not None:
+        pipeline_processors.append(RealtimeMemorySpeechGate(memory_state))
+    pipeline_processors.extend((RealtimeEchoReferenceTap(echo_reference), transport.output()))
     pipeline = Pipeline(
-        [
-            transport.input(),
-            RealtimeEchoCanceller(echo_reference),
-            realtime,
-            RealtimeEchoReferenceTap(echo_reference),
-            transport.output(),
-        ]
+        pipeline_processors
     )
     return PipelineWorker(
         pipeline,
