@@ -111,7 +111,7 @@ The `gemini-elevenlabs` profile selects local STT, Gemini as the LLM, and Eleven
 
 ### Run with ElevenLabs Realtime
 
-The `elevenlabs-realtime` profile uses ElevenLabs Realtime v1 Max for speech recognition, turn-taking, response generation, speech synthesis, and tool calls. Max is selected so the agent can access the local personal-memory application. It does not use Ollama, Gemini, the local STT/TTS pipeline, the local wake-phrase gate, or host-local date/time answers. Microphone audio is streamed to ElevenLabs while the mode is running. The SQLite memory remains on the laptop; only the reply to a requested memory operation is returned to ElevenLabs for spoken output. This mode is currently laptop-only.
+The `elevenlabs-realtime` profile uses ElevenLabs Realtime v1 Max for speech recognition, turn-taking, response generation, speech synthesis, and tool calls. Max is selected so the agent can access the local personal-memory application. It does not use Ollama, Gemini, the local STT/TTS pipeline, the local wake-phrase gate, or host-local date/time answers. Microphone audio is streamed to ElevenLabs while the mode is running. During laptop speaker playback, the host drops new microphone frames to prevent acoustic feedback; wait for the reply to finish before speaking again. The SQLite memory remains on the laptop; only the reply to a requested memory operation is returned to ElevenLabs for spoken output. This mode is currently laptop-only.
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 -m backend.main --profile elevenlabs-realtime --verbose

@@ -14,7 +14,7 @@ Keep the existing pipeline as the default and add an explicit `--voice-mode elev
 
 The ElevenLabs HTTP request, session payload, credential response validation, and provider error mapping belong to a voice-agent infrastructure adapter. The CLI loads environment configuration and wires that adapter with the Realtime websocket service.
 
-Realtime mode does not use the local wake phrase gate or host-local date/time assistant. Its microphone stream is sent to ElevenLabs for the lifetime of the mode. Personal-memory access is added through the tool described in ADR 0006. Keep the existing pipeline available for users who need local wake behavior or want offline operation.
+Realtime mode does not use the local wake phrase gate or host-local date/time assistant. Its microphone stream is sent to ElevenLabs while the host is listening. The host drops microphone frames while laptop speaker playback is active to prevent acoustic feedback. Personal-memory access is added through the tool described in ADR 0006. Keep the existing pipeline available for users who need local wake behavior or want offline operation.
 
 ## Consequences
 

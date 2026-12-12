@@ -484,6 +484,7 @@ def assemble_elevenlabs_realtime_worker(
     pipeline = Pipeline(
         [
             transport.input(),
+            PlaybackAudioGate(),
             realtime,
             transport.output(),
         ]
