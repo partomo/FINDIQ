@@ -8,7 +8,7 @@ With the back of the module facing you and the microSD socket at the bottom, rea
 
 | Label on LCD board | Connect to |
 | --- | --- |
-| `T_IRQ` | `IO6` (GPIO6), optional when using touch interrupts |
+| `T_IRQ` | Leave unconnected; the firmware polls touch state over SPI |
 | `T_DO` | `IO13` (GPIO13, SPI data into the UNO) |
 | `T_DIN` | `IO11` (GPIO11, shared SPI data out) |
 | `T_CS` | `IO8` (GPIO8, touchscreen chip-select) |
@@ -51,10 +51,9 @@ Identify the touch controller from its marking. Use the following SPI wiring whe
 flowchart LR
     board["ESP32-S3 UNO"] -->|IO12 to T_CLK, IO11 to T_DIN, IO8 to T_CS| touch["Touchscreen controller"]
     touch -->|T_DO to IO13| board
-    touch -.->|Optional T_IRQ to IO6| board
 ```
 
-The display and touch controller share the SPI clock and data-out lines, with separate chip-selects and bus settings for each device. Start with `T_DO` as the only peripheral output on GPIO13. Connect TFT `SDO` to GPIO13 for display readback only after verifying that both outputs release the line when their corresponding device is deselected.
+The display and touch controller share the SPI clock and data-out lines, with separate chip-selects and bus settings for each device. The touchscreen IRQ is left open because the firmware polls touch state over SPI and GPIO6 is used by the INMP441 data line. Start with `T_DO` as the only peripheral output on GPIO13. Connect TFT `SDO` to GPIO13 for display readback only after verifying that both outputs release the line when their corresponding device is deselected.
 
 Set the display rotation before calibrating. Record raw touch coordinates at the four corners and the center. Check that the mapped coordinates match the drawn targets, including the on-screen start control.
 

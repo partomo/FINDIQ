@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. The Realtime provider-sharing exception is defined in [ADR 0006](0006-realtime-personal-memory-tool.md).
 
 ## Context
 
@@ -10,7 +10,7 @@ The laptop assistant needs a small set of personal facts and owner-written notes
 
 ## Decision
 
-Add a `personal_memory` capability that owns one SQLite database on the laptop. Store only validated supported profile fields and notes explicitly saved by the owner or accepted through a separate one-turn confirmation. Handle recognized save, recall, replacement, forget, and note operations with local application logic and the selected speech-synthesis provider. Do not send memory operations or stored values to the language-model provider, and do not expose this capability through the unauthenticated robot connection. When cloud TTS is selected, the rendered reply text, which may contain a recalled value, is sent to that TTS provider.
+Add a `personal_memory` capability that owns one SQLite database on the laptop. Store only validated supported profile fields and notes explicitly saved by the owner or accepted through a separate one-turn confirmation. Handle recognized save, recall, replacement, forget, and note operations with local application logic and the selected speech-synthesis provider. In the standard pipeline, do not send memory operations or stored values to the language-model provider. Realtime's explicit tool result may be sent to ElevenLabs when the owner requests a memory operation, as defined in ADR 0006. Do not expose this capability through the unauthenticated robot connection. When cloud TTS is selected, the rendered reply text, which may contain a recalled value, is sent to that TTS provider.
 
 Conversation context and its rolling summary stay in RAM and reset when the host restarts. The SQLite database is not a transcript archive or a secrets vault. Its path is configurable so the owner can select the file location.
 

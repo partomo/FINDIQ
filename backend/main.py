@@ -14,7 +14,7 @@ from urllib.request import urlopen
 DEFAULT_OLLAMA_MODEL = "gemma3:4b"
 DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
 DEFAULT_ELEVENLABS_MODEL = "eleven_v4_turbo"
-DEFAULT_ELEVENLABS_REALTIME_MODEL = "eleven_realtime_v1_mini"
+DEFAULT_ELEVENLABS_REALTIME_MODEL = "eleven_realtime_v1_max"
 DEFAULT_ELEVENLABS_VOICE_ID = "qPeipVnkS6aoQaI46B3h"
 VOICE_PROFILES = {
     "gemini": {
@@ -54,6 +54,16 @@ def parse_arguments() -> argparse.Namespace:
     )
     mode.add_argument("--list-devices", action="store_true", help="List local audio devices.")
     mode.add_argument("--robot", action="store_true", help="Serve the robot WebSocket endpoint.")
+    mode.add_argument(
+        "--serial-monitor",
+        metavar="PORT",
+        help="Play live INMP441 audio from a USB serial port through the host speaker.",
+    )
+    mode.add_argument(
+        "--serial-input",
+        metavar="PORT",
+        help="Use live INMP441 audio from a USB serial port as voice-agent input.",
+    )
     parser.add_argument(
         "--profile",
         choices=tuple(VOICE_PROFILES),
@@ -220,6 +230,8 @@ def load_elevenlabs_settings() -> tuple[str, str, str]:
 
 def load_elevenlabs_realtime_settings(
     input_language: str = "auto",
+    *,
+    personal_memory_enabled: bool = False,
 ) -> "ElevenLabsRealtimeSettings":
     """Load settings for ElevenLabs' end-to-end realtime voice agent."""
     from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
@@ -235,15 +247,36 @@ def load_elevenlabs_realtime_settings(
         raise RuntimeError("Set ELEVENLABS_VOICE_ID to use ElevenLabs Realtime.")
     if not model:
         raise RuntimeError("Set ELEVENLABS_REALTIME_MODEL to use ElevenLabs Realtime.")
+    if personal_memory_enabled and model != "eleven_realtime_v1_max":
+        raise RuntimeError(
+            "Realtime personal memory requires ELEVENLABS_REALTIME_MODEL=eleven_realtime_v1_max. "
+            "Update the setting in .env or the process environment."
+        )
     return ElevenLabsRealtimeSettings(
         api_key=api_key,
         voice_id=voice,
         model=model,
         input_language=input_language,
+        personal_memory_enabled=personal_memory_enabled,
+    )
+
+
+def build_personal_memory_assistant(memory_path: Path | None = None) -> "PersonalMemoryAssistant":
+    """Create the laptop-owned personal-memory application capability."""
+    from backend.modules.personal_memory.application.assistant import PersonalMemoryAssistant
+    from backend.modules.personal_memory.infrastructure.sqlite_repository import (
+        SQLitePersonalMemoryRepository,
+    )
+
+    return PersonalMemoryAssistant(
+        SQLitePersonalMemoryRepository(memory_path or DEFAULT_MEMORY_PATH)
     )
 
 
 def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bool = False):
+    personal_memory = (
+        build_personal_memory_assistant(args.memory_path) if enable_personal_memory else None
+    )
     if args.voice_mode == "elevenlabs-realtime":
         if args.robot:
             raise RuntimeError("ElevenLabs Realtime is currently available in laptop mode only.")
@@ -255,7 +288,10 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
         from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
             create_client_secret,
         )
-        realtime_settings = load_elevenlabs_realtime_settings(args.realtime_input_language)
+        realtime_settings = load_elevenlabs_realtime_settings(
+            args.realtime_input_language,
+            personal_memory_enabled=personal_memory is not None,
+        )
         client_secret = create_client_secret(realtime_settings)
         from backend.modules.voice_agent.infrastructure.local_voice import (
             assemble_elevenlabs_realtime_worker,
@@ -270,9 +306,11 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
                     voice=realtime_settings.voice_id,
                     model=realtime_settings.model,
                     input_language=realtime_settings.input_language,
+                    personal_memory=personal_memory,
                 ),
                 measure=args.measure,
                 verbose=args.verbose,
+                personal_memory_enabled=personal_memory is not None,
             )
 
         return build_realtime_worker
@@ -292,15 +330,6 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
         assemble_voice_worker, build_llm_service, build_stt, build_tts,
     )
     context_budget = args.context_budget or (6_000 if args.llm_provider == "gemini" else 2_400)
-    personal_memory = None
-    if enable_personal_memory:
-        from backend.modules.personal_memory.application.assistant import PersonalMemoryAssistant
-        from backend.modules.personal_memory.infrastructure.sqlite_repository import SQLitePersonalMemoryRepository
-
-        personal_memory = PersonalMemoryAssistant(
-            SQLitePersonalMemoryRepository(args.memory_path or DEFAULT_MEMORY_PATH)
-        )
-
     def build_worker(transport, coordinator):
         return assemble_voice_worker(
             transport,
@@ -322,37 +351,44 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
 
 
 async def run_voice(args: argparse.Namespace) -> None:
-    from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
     from pipecat.workers.runner import WorkerRunner
 
     from backend.modules.voice_agent.application.turns import TurnCoordinator
 
     build_worker = voice_worker_factory(args, enable_personal_memory=True)
-    transport = LocalAudioTransport(
-        LocalAudioTransportParams(
-            audio_in_enabled=True,
-            audio_out_enabled=True,
-            input_device_index=args.input_device,
-            output_device_index=args.output_device,
+    if args.serial_input:
+        from backend.modules.voice_agent.infrastructure.serial_voice_transport import SerialAudioTransport
+
+        transport = SerialAudioTransport(args.serial_input, output_device_index=args.output_device)
+    else:
+        from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
+
+        transport = LocalAudioTransport(
+            LocalAudioTransportParams(
+                audio_in_enabled=True,
+                audio_out_enabled=True,
+                input_device_index=args.input_device,
+                output_device_index=args.output_device,
+            )
         )
-    )
     coordinator = TurnCoordinator(always_listen=args.always_listen)
     worker = build_worker(transport, coordinator)
 
     @worker.event_handler("on_pipeline_started")
     async def on_pipeline_started(_worker, _frame):
+        audio_source = f"INMP441 on {args.serial_input}" if args.serial_input else "the laptop microphone"
         if args.voice_mode == "elevenlabs-realtime":
             print(
-                "ElevenLabs Realtime is ready. Microphone audio is streamed to ElevenLabs; "
-                "local wake phrase and personal memory are disabled. Ctrl+C to stop.",
+                f"ElevenLabs Realtime is ready. Audio from {audio_source} is streamed to ElevenLabs; "
+                "local wake phrase and host clock are disabled; personal memory is available. Ctrl+C to stop.",
                 flush=True,
             )
         elif args.always_listen:
-            print("Fındıq is ready. Speak Persian or English. Ctrl+C to stop.", flush=True)
+            print(f"Fındıq is ready. Speak Persian or English into {audio_source}. Ctrl+C to stop.", flush=True)
         else:
             print(
-                "Fındıq is ready. Say Fandoq, salam or dorood in Persian, "
-                "or Fandog or a greeting in English. Ctrl+C to stop.",
+                f"Fındıq is ready. Say Fandoq, salam or dorood in Persian, "
+                f"or Fandog or a greeting in English into {audio_source}. Ctrl+C to stop.",
                 flush=True,
             )
 
@@ -395,6 +431,12 @@ def main() -> int:
 
             app = create_robot_app(voice_worker_factory(args))
             uvicorn.run(app, host=args.robot_bind, port=args.robot_port, ws_max_size=65536)
+        elif args.serial_monitor:
+            from backend.modules.voice_agent.infrastructure.serial_audio_monitor import (
+                run_serial_audio_monitor,
+            )
+
+            run_serial_audio_monitor(args.serial_monitor, output_device_index=args.output_device)
         else:
             asyncio.run(run_voice(args))
         return 0

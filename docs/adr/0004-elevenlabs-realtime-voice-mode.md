@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. The personal-memory and model-selection decisions are amended by [ADR 0006](0006-realtime-personal-memory-tool.md).
 
 ## Context
 
@@ -10,11 +10,11 @@ The existing laptop pipeline keeps its speech recognition, language model, and s
 
 ## Decision
 
-Keep the existing pipeline as the default and add an explicit `--voice-mode elevenlabs-realtime` option for laptop use. Reuse Pipecat's OpenAI Realtime transport implementation with ElevenLabs' websocket endpoint. Mint a short-lived session credential on the host using `ELEVENLABS_API_KEY`; do not place the API key in websocket headers or logs. Use the configured ElevenLabs voice ID and default to `eleven_realtime_v1_mini`.
+Keep the existing pipeline as the default and add an explicit `--voice-mode elevenlabs-realtime` option for laptop use. Reuse Pipecat's OpenAI Realtime transport implementation with ElevenLabs' websocket endpoint. Mint a short-lived session credential on the host using `ELEVENLABS_API_KEY`; do not place the API key in websocket headers or logs. Use the configured ElevenLabs voice ID. The original Mini default is superseded by the Max default in ADR 0006, which enables personal-memory tool calls.
 
 The ElevenLabs HTTP request, session payload, credential response validation, and provider error mapping belong to a voice-agent infrastructure adapter. The CLI loads environment configuration and wires that adapter with the Realtime websocket service.
 
-Realtime mode does not use the local wake phrase gate, personal-memory capability, or host-local date/time assistant. Its microphone stream is sent to ElevenLabs for the lifetime of the mode. Keep the existing pipeline available for users who need those local behaviors or want offline operation.
+Realtime mode does not use the local wake phrase gate or host-local date/time assistant. Its microphone stream is sent to ElevenLabs while the host is listening. Acoustic echo cancellation and spoken barge-in are defined in [ADR 0007](0007-realtime-acoustic-echo-cancellation.md). Personal-memory access is added through the tool described in ADR 0006. Keep the existing pipeline available for users who need local wake behavior or want offline operation.
 
 ## Consequences
 

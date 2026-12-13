@@ -29,7 +29,7 @@ _FIELD_NAMES: tuple[tuple[MemoryField, tuple[str, ...]], ...] = (
         ),
     ),
     (MemoryField.BIRTHDAY, ("birthday", "birth date", "تاریخ تولد من", "تولدم", "تولد من")),
-    (MemoryField.NAME, ("my name", "name", "اسم من", "نام من", "اسمم", "نامم")),
+    (MemoryField.NAME, ("my name", "name", "اسم من", "نام من", "اسمم", "نامم", "اسم خودم", "نام خودم")),
 )
 _FIELD_PATTERNS: dict[MemoryField, tuple[str, ...]] = {
     MemoryField.BIRTHDAY: (
@@ -86,6 +86,29 @@ _REFUSAL = re.compile(
     r"نه(?:\s+ذخیره نکن)?|نخیر|ذخیره نکن|بیخیال|بی خیال)\W*$",
     re.IGNORECASE,
 )
+
+
+def is_personal_fact_recall_request(transcript: str) -> bool:
+    """Return whether an utterance asks for the user's own saved profile fact."""
+    text = _normalize_transcript(transcript)
+    field = _requested_field(text)
+    if field is None or _is_forget_command(text):
+        return False
+
+    personal_terms = {
+        MemoryField.NAME: ("my name", "اسم من", "نام من", "اسمم", "نامم", "اسم خودم", "نام خودم"),
+        MemoryField.BIRTHDAY: (
+            "my birthday", "my birth date", "تاریخ تولد من", "تاریخ تولدم", "تولدم", "تولد من",
+        ),
+        MemoryField.FIELD_OF_STUDY: (
+            "my field", "my major", "what do i study", "رشته تحصیلی من", "رشته من", "رشته ام",
+        ),
+        MemoryField.PET_NAMES: (
+            "my pet", "my dog", "my cat", "my pet names", "اسم حیوان خانگی من", "اسم حیوانات خانگی من",
+            "اسم سگم", "اسم گربه ام",
+        ),
+    }
+    return any(term in text for term in personal_terms[field])
 
 
 @dataclass(frozen=True)
@@ -182,7 +205,7 @@ class PersonalMemoryAssistant:
         value = self._repository.get_fact(field)
         if value is None:
             return _missing_fact_reply(field, language)
-        return _recalled_reply(field, value, language)
+        return _recalled_reply(value, language)
 
     def _handle_note_command(self, text: str, language: str) -> MemoryReply | None:
         save_match = re.match(
@@ -348,10 +371,5 @@ def _missing_fact_reply(field: MemoryField, language: str) -> MemoryReply:
     )
 
 
-def _recalled_reply(field: MemoryField, value: str, language: str) -> MemoryReply:
-    if language != "fa" and field == MemoryField.PET_NAMES:
-        return MemoryReply(f"Your {_field_label(field, language)} are {value}.", language)
-    return MemoryReply(
-        f"{_field_label(field, language)}: {value}." if language == "fa" else f"Your {_field_label(field, language)} is {value}.",
-        language,
-    )
+def _recalled_reply(value: str, language: str) -> MemoryReply:
+    return MemoryReply(value, language)

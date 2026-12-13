@@ -97,11 +97,11 @@ Exercise the display and both touch interfaces on the documented UNO wiring.
 
 [GitHub issue #8](https://github.com/partomo/FINDIQ/issues/8)
 
-Build and test the MAX9814 input and MAX98357A output paths using the verified pin map.
+Build and test the INMP441 I²S input and MAX98357A output paths using the verified pin map.
 
 **Prerequisites** T06. [Specification](../docs/hardware/audio.md)
 
-- [ ] Measure microphone DC bias and peaks, check clipping, remove the offset and produce intelligible 16 kHz mono signed 16-bit little-endian PCM, including with Wi-Fi active.
+- [ ] Check the INMP441 I²S levels, clipping, and intelligible 16 kHz mono signed 16-bit little-endian PCM, including with Wi-Fi active.
 - [ ] Start the matched speaker at low volume. Verify channel selection, volume adjustment, both output leads and rail stability while playing a test tone.
 
 ## Physical robot integration
@@ -239,7 +239,7 @@ The following four implementation tickets are tracked as child issues of product
 - [x] Store supported profile values (name, birthday, field of study, and pet names) in one host-owned SQLite database. Repeated saves update a key rather than create duplicates.
 - [x] Recognize common English and Persian explicit save, recall, replacement, and forget phrasing from speech transcripts.
 - [x] Validate values before writing; reject an invalid birthday without changing stored data.
-- [x] Answer memory operations from local templates and the selected speech-synthesis provider. Do not send requests, recalled values, or confirmations to the language model. When cloud TTS is selected, the rendered reply text is sent to that provider.
+- [x] In the standard pipeline, answer memory operations from local templates without sending them to the language model. Realtime uses an explicit tool backed by the same application and returns only the requested operation's reply to ElevenLabs for speech.
 - [x] Persist across host restarts; allow the database location to be configured. Keep the store distinct from RAM conversation context and do not archive transcripts.
 
 ### T21 — Confirm proposed personal facts before saving
@@ -249,7 +249,7 @@ The following four implementation tickets are tracked as child issues of product
 - [x] Detect supported English and Persian personal facts in ordinary conversation and ask a spoken save-confirmation question.
 - [x] Save only after the next eligible affirmative response within 30 seconds. Keep proposal expiry independent of the listening window.
 - [x] Clear a proposal after refusal, expiry, an unrelated turn, or an invalid value; an unrelated “yes” must never approve it.
-- [x] Keep proposal, confirmation, and stored values out of language-model requests.
+- [x] In the standard pipeline, keep proposal, confirmation, and stored values out of language-model requests. Realtime receives only the relevant tool result for a recognized memory interaction.
 
 ### T22 — Add bounded local personal notes
 

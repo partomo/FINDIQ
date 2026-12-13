@@ -49,7 +49,19 @@ from backend.modules.voice_agent.infrastructure.context_compaction import Conver
 from backend.modules.voice_agent.infrastructure.bilingual_stt import BilingualSTT
 from backend.modules.voice_agent.infrastructure.bilingual_tts import BilingualTTS
 from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
+    REALTIME_MEMORY_SYSTEM_PROMPT,
     REALTIME_SYSTEM_PROMPT,
+)
+from backend.modules.voice_agent.infrastructure.realtime_personal_memory import (
+    RealtimeMemoryQuestionTracker,
+    RealtimeMemorySpeechGate,
+    RealtimeMemorySpeechState,
+    build_realtime_personal_memory_tool,
+)
+from backend.modules.voice_agent.infrastructure.realtime_echo_cancellation import (
+    EchoReferenceBuffer,
+    RealtimeEchoCanceller,
+    RealtimeEchoReferenceTap,
 )
 from backend.modules.voice_agent.infrastructure.turn_timing import TurnTimingObserver
 from backend.modules.personal_memory.application.assistant import PersonalMemoryAssistant
@@ -317,20 +329,28 @@ def build_elevenlabs_realtime_service(
     voice: str,
     model: str,
     input_language: str = "auto",
+    personal_memory: PersonalMemoryAssistant | None = None,
 ) -> OpenAIRealtimeLLMService:
     """Build ElevenLabs Realtime through its OpenAI-compatible websocket API."""
+    instructions = REALTIME_MEMORY_SYSTEM_PROMPT if personal_memory else REALTIME_SYSTEM_PROMPT
+    tools = [build_realtime_personal_memory_tool(personal_memory)] if personal_memory else None
     session = realtime_events.SessionProperties(
         type="realtime",
         model=model,
-        instructions=REALTIME_SYSTEM_PROMPT,
+        instructions=instructions,
         output_modalities=["audio"],
+        tools=tools,
         audio=realtime_events.AudioConfiguration(
             input=realtime_events.AudioInput(
                 format=realtime_events.PCMAudioFormat(),
                 transcription=realtime_events.InputAudioTranscription(
                     language=None if input_language == "auto" else input_language,
                 ),
-                turn_detection=realtime_events.SemanticTurnDetection(eagerness="medium"),
+                turn_detection=realtime_events.SemanticTurnDetection(
+                    eagerness="medium",
+                    create_response=True,
+                    interrupt_response=True,
+                ),
             ),
             output=realtime_events.AudioOutput(
                 format=realtime_events.PCMAudioFormat(),
@@ -343,7 +363,7 @@ def build_elevenlabs_realtime_service(
         base_url="wss://api.elevenlabs.io/v1/convai/realtime",
         settings=OpenAIRealtimeLLMService.Settings(
             model=model,
-            system_instruction=REALTIME_SYSTEM_PROMPT,
+            system_instruction=instructions,
             session_properties=session,
         ),
     )
@@ -471,14 +491,23 @@ def assemble_elevenlabs_realtime_worker(
     *,
     measure: bool = False,
     verbose: bool = False,
+    personal_memory_enabled: bool = False,
 ) -> PipelineWorker:
-    """Build a laptop worker whose Realtime model owns speech, turns, and replies."""
+    """Build a laptop worker with echo cancellation and speech barge-in for Realtime."""
+    echo_reference = EchoReferenceBuffer()
+    memory_state = RealtimeMemorySpeechState() if personal_memory_enabled else None
+    pipeline_processors: list[FrameProcessor] = [
+        transport.input(),
+        RealtimeEchoCanceller(echo_reference),
+    ]
+    if memory_state is not None:
+        pipeline_processors.append(RealtimeMemoryQuestionTracker(memory_state))
+    pipeline_processors.append(realtime)
+    if memory_state is not None:
+        pipeline_processors.append(RealtimeMemorySpeechGate(memory_state))
+    pipeline_processors.extend((RealtimeEchoReferenceTap(echo_reference), transport.output()))
     pipeline = Pipeline(
-        [
-            transport.input(),
-            realtime,
-            transport.output(),
-        ]
+        pipeline_processors
     )
     return PipelineWorker(
         pipeline,

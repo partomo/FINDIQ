@@ -2,26 +2,44 @@
 
 [Hardware assembly](README.md) · [Board and power](board-and-power.md)
 
-## MAX9814 analog microphone
+## INMP441 digital microphone
 
-The firmware diagnostic samples GPIO4 at 16 kHz, estimates and subtracts each DMA block's DC offset, and reports RMS and peak levels over serial. The capture output is centered PCM16 in memory for future WebSocket framing. Send `t` over serial to play a quiet 440 Hz tone through the MAX98357A. Confirm gain, clipping, channel routing, and output level with the physical modules before streaming or increasing tone amplitude.
+The firmware reads the INMP441 as a standard I²S master receiver at 16 kHz with 32-bit slots. It converts the left-channel samples to mono signed 16-bit little-endian PCM and reports RMS and peak levels over serial. The microphone supply must be 3.3 V; do not connect it to 5 V.
 
 ```mermaid
 flowchart LR
-    rail["Verified 3.3 V rail"] -->|VDD / VCC| microphone["MAX9814 breakout"]
+    rail["ESP32-S3 3V3"] -->|VDD| microphone["INMP441"]
     ground["Common GND"] ---|GND| microphone
-    microphone -->|OUT| adc["UNO IO4 / GPIO4 · ADC1"]
+    board["ESP32-S3 UNO"] -->|IO4 · GPIO4| microphone
+    board -->|IO5 · GPIO5| microphone
+    microphone -->|SD to IO6 · GPIO6| board
 ```
 
-| Breakout pin | Connect to |
+| INMP441 pin | Connect to |
 | --- | --- |
-| `VDD` / `VCC` | The 3.3 V rail after confirming the breakout's supply range |
+| `VDD` | ESP32-S3 `3V3` |
 | `GND` | Common ground |
-| `OUT` | `IO4` (GPIO4, ADC1_CH3) |
+| `SCK` / `BCLK` | `IO4` (GPIO4) |
+| `WS` / `LRCLK` | `IO5` (GPIO5) |
+| `SD` | `IO6` (GPIO6) |
+| `L/R` | `GND` to select the left channel |
 
-Start with the breakout's factory gain and attack/release settings. Keep the analog lead short and away from the amplifier's speaker leads. With the speaker quiet, check the idle DC bias, then inspect the signal during speech. The ADC input range and attenuation must accommodate the measured peaks without clipping. A breakout built like Adafruit's MAX9814 board has an output centered around 1.25 V and can swing about 2 V peak to peak. Verify the behavior of the breakout in hand. [Analog Devices MAX9814 datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/MAX9814.pdf) · [Adafruit MAX9814 breakout specifications](https://learn.adafruit.com/adafruit-agc-electret-microphone-amplifier-max9814)
+GPIO6 carries INMP441 data. Leave the touchscreen `T_IRQ` pin unconnected; the firmware polls the XPT2046 over SPI so the touchscreen and microphone can operate together.
 
-For the capture check, inspect ADC samples in quiet and while speaking. Center the captured signal by removing the DC offset and verify that the resulting audio is intelligible. The robot's integration target is 16 kHz mono signed 16-bit little-endian PCM. Repeat the check with Wi-Fi active. [Espressif ADC continuous mode](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/adc_continuous.html)
+### USB microphone input to the voice agent
+
+Upload the audio-only firmware and run the host voice pipeline with the board microphone as input. AI replies use the configured speech synthesis provider and play through the selected laptop speaker. By default, the voice agent waits for its wake phrase; pass `--always-listen` for a bench conversation without the wake phrase. Close Arduino Serial Monitor before starting so it releases the board's port.
+
+```powershell
+python -m platformio run -e esp32-s3-audio-monitor -t upload --upload-port COM8
+.\.venv\Scripts\python.exe -m backend.main --serial-input COM8 --profile gemini
+```
+
+Replace `COM8` if Windows assigned a different port. This example selects the configured Gemini language model with local Whisper and Piper speech. Remove `--profile gemini` to use the default local Ollama model. By default, the voice agent waits for its wake phrase; pass `--always-listen` only when intentionally testing without one. Choose another output with `--output-device` after listing devices with `python -m backend.main --list-devices`. Press `Ctrl+C` to stop.
+
+The standard laptop pipeline drops microphone frames while the selected laptop speaker is playing a reply. ElevenLabs Realtime instead applies WebRTC acoustic echo cancellation to the INMP441 stream using the laptop speaker audio as a reference, then leaves the microphone open for barge-in. Speak naturally over a response to interrupt it. Echo cancellation depends on room acoustics, speaker volume, and USB audio timing; use headphones or lower speaker volume if the model reacts to residual speaker echo.
+
+For a raw microphone-to-speaker check that bypasses speech recognition and response generation, use the separate `--serial-monitor COM8` diagnostic mode.
 
 ## MAX98357A amplifier and speaker
 
