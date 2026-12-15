@@ -79,6 +79,8 @@ Connect `VCC` to the verified 3.3 V rail, `GND` to common ground, and `OUT` to `
 
 ## Touch reactions
 
+Hold the TTP223 for 700 ms to open or exit network setup. First boot without saved settings also opens setup. Join the displayed temporary network and open the displayed address on a phone. After successful Wi-Fi association, settings are saved even when the laptop is offline. Verify failed credentials, retained settings after a power cycle and sensor holds on the actual device before accepting the setup flow. Starting USB voice input exits setup.
+
 Connect the XPT2046 touch pins as listed above. Flash the current firmware before using touch reactions. During a USB voice session, the host receives touch samples alongside microphone audio and plays ElevenLabs Sound Effects through the laptop speaker. A double tap within 450 ms produces an ouch-like exclamation, rubbing produces a gentle hum, a hold produces a sustained curious hum, and a single tap produces a short curious vocal chirp. The face blinks on contact. Resistive touch measures one contact at a time, so double taps mean successive taps.
 
 Test without starting the voice service using `python -m backend.main --touch-test COM6` from the project environment. Use the actual port and close other serial applications first. Add `--output-device INDEX` to select a host speaker. Touch thresholds use raw coordinates and may need adjustment for the installed panel. The separate raw microphone monitor does not report touch.

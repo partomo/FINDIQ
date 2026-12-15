@@ -165,9 +165,11 @@ The touchscreen microphone toggle will stop capture and transmission while allow
 
 #### Network setup
 
-On first boot without saved settings, the robot will start a temporary Wi-Fi network and show its password and connection instructions. From a phone browser, enter the Wi-Fi credentials and laptop address. A successful Wi-Fi connection will save the settings even if the host is offline. An unsuccessful attempt will preserve the previous settings and leave the setup page available.
+On first boot without saved settings, the robot starts a temporary password-protected Wi-Fi network and shows its password and connection instructions. Join it from a phone and open the address shown on the display. Enter the Wi-Fi credentials, laptop address and host port (default 8765). A successful Wi-Fi connection saves the settings even if the host is offline. An unsuccessful attempt preserves the previous settings and leaves the setup page available.
 
-Reopen setup from the display menu or by holding the TTP223. If the laptop address changes, enter its new address on the same page. Direct entry on the touchscreen and shortcuts on extra TTP223 sensors are later evaluations.
+Hold the TTP223 to reopen or exit setup. Starting a USB voice session also exits setup so the face can show conversation states. If the laptop address changes, enter its new address on the same page. The stored address is prepared for the LAN device integration. The current voice session still uses USB. Direct entry on the touchscreen and shortcuts on extra TTP223 sensors are later evaluations.
+
+For this version, run the USB voice session without `--robot-speaker` to play replies through the laptop speaker.
 
 #### Interaction recovery
 

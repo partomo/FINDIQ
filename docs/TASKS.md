@@ -125,6 +125,8 @@ Provide the phone-based setup flow and entry points for changing the Wi-Fi netwo
 
 **Prerequisites** T07. [Specification](../README.md#network-setup)
 
+The firmware implements the setup access point, browser form, association check, NVS settings and TTP223 entry. Physical setup, failure recovery and persistence checks remain outstanding.
+
 - [ ] With no saved settings, start a temporary password-protected network and display English instructions and its password. Accept Wi-Fi credentials and a manually entered host address in the browser.
 - [ ] Save after Wi-Fi association even when the host is offline. On failure retain previous settings and allow correction. Reopen setup from the screen menu or a TTP223 hold and verify settings after reboot.
 
