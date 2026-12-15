@@ -153,6 +153,8 @@ Route a TTP223 tap and an on-screen start through the same handler. Exercise bot
 
 **Prerequisites** T04, T07, T09, T11. [Specification](../README.md#interaction-recovery)
 
+The calibrated state label and TTP223 send a shared start action over USB or LAN. Physical interruption, disconnect and reconnection checks remain outstanding.
+
 - [ ] Verify wake alone or idle tap gives Beepo!, wake plus request is processed directly, and a listening tap resets the 30-second window. While processing or playing, either tap cancels and clears queued audio.
 - [ ] On disconnect cancel the unfinished turn, stop playback, clear the queue and retry automatically. A disconnected tap shows English status. Reconnect in idle and test connected-error feedback and retry.
 

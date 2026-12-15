@@ -47,6 +47,8 @@ Check the backlight and show solid red, green, and blue screens plus a border. V
 
 The microphone button appears below the face label. To calibrate it, stop the host session, open a serial terminal at 921600 baud and send `c`. Touch and release each of the three targets. Calibration is stored in NVS and can be repeated with `c`. After calibration, tap the button to toggle capture. The microphone setting persists after restart. Check the mapped button and verify that no microphone samples reach the host while muted on the actual device.
 
+Tap the state label or briefly tap the TTP223 to start a conversation. A long TTP223 hold opens network setup. A start tap during a response cancels it. When no host is connected, the display shows `HOST OFFLINE`.
+
 Identify the touch controller from its marking. Use the following SPI wiring when the controller and header match, as with an XPT2046 variant carrying these labels. [XPTEK XPT2046 datasheet](https://files.waveshare.com/upload/9/98/XPT2046-EN.pdf)
 
 ```mermaid

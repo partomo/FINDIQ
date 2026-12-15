@@ -46,6 +46,7 @@ uint32_t bitmapShownAt = 0;
 uint32_t bitmapDuration = 0;
 bool microphoneEnabled = true;
 FaceState requestedFace = FaceState::Idle;
+uint32_t offlineAt = 0;
 
 void drawDiagnostic();
 
@@ -75,6 +76,17 @@ void toggleMicrophone() {
     microphoneEnabled = next;
     robotDisplay.setMicrophoneControl(microphoneEnabled, touchCalibrated());
     setFace(requestedFace);
+}
+
+void handleStartTap(uint8_t source) {
+    if (!microphoneEnabled) { setFace(FaceState::Idle); return; }
+    if (isAudioMonitorActive() && isFramedStream()) {
+        sendStreamPacket('K', &source, 1);
+        return;
+    }
+    if (!isAudioMonitorActive() && sendNetworkTap(source == 1 ? "screen" : "ttp223")) return;
+    offlineAt = millis();
+    setFace(FaceState::Disconnected);
 }
 
 void showNetworkSetup() {
@@ -251,6 +263,11 @@ void pollTouch(uint32_t now) {
                 }
                 return;
             }
+            if (touchCalibrated() && x >= 24 && x < 216 && y >= 242 && y < 289) {
+                suppressTouch = true;
+                handleStartTap(1);
+                return;
+            }
             if (!microphoneEnabled) {
                 suppressTouch = true;
                 setFace(FaceState::Idle);
@@ -291,6 +308,7 @@ void pollTtp223(uint32_t now) {
         if (!isAudioMonitorActive()) Serial.println("ttp223 pressed");
     } else {
         if (!isAudioMonitorActive()) Serial.println(ttpHeld ? "ttp223 released after hold" : "ttp223 tapped");
+        if (!ttpHeld && !networkSetupVisible() && !touchCalibrationActive()) handleStartTap(2);
     }
     if (stableTtp) return;
 }
@@ -387,6 +405,8 @@ void loop() {
         bitmapActive = false;
         setFace(networkFace);
     }
+    if (requestedFace == FaceState::Disconnected && now - offlineAt >= 3000 &&
+        !networkSetupVisible() && !touchCalibrationActive()) setFace(FaceState::Idle);
     robotDisplay.update(now);
     if (!touchCalibrationActive() && stableTtp && !ttpHeld && now - ttpPressedAt >= kHoldMs) {
         ttpHeld = true;

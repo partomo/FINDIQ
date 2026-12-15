@@ -185,3 +185,17 @@ bool takeNetworkBitmap(const uint8_t*& data, uint32_t& timeoutMs) {
     timeoutMs = bitmapTimeout;
     return true;
 }
+
+bool sendNetworkTap(const char* source) {
+    if (!connected) return false;
+    JsonDocument message;
+    message["v"] = "1.0";
+    message["kind"] = "event";
+    message["topic"] = "sensor.trigger";
+    message["data"]["sensor"] = "touch";
+    message["data"]["type"] = "tap";
+    message["data"]["source"] = source;
+    String payload;
+    serializeJson(message, payload);
+    return socket.sendTXT(payload);
+}
