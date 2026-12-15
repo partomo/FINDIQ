@@ -53,6 +53,7 @@ def parse_arguments() -> argparse.Namespace:
         help="Download speech assets required by the selected voice mode.",
     )
     mode.add_argument("--list-devices", action="store_true", help="List local audio devices.")
+    mode.add_argument("--prepare-touch-sounds", action="store_true", help="Generate and cache ElevenLabs touch sounds.")
     mode.add_argument("--touch-test", metavar="PORT", help="Test robot touch reactions through the host speaker.")
     mode.add_argument("--robot", action="store_true", help="Serve the robot WebSocket endpoint.")
     mode.add_argument(
@@ -452,6 +453,14 @@ def main() -> int:
 
             app = create_robot_app(voice_worker_factory(args))
             uvicorn.run(app, host=args.robot_bind, port=args.robot_port, ws_max_size=65536)
+        elif args.prepare_touch_sounds:
+            from backend.modules.voice_agent.infrastructure.touch_gestures import TouchReaction
+            from backend.modules.voice_agent.infrastructure.touch_sound import ElevenLabsTouchSounds
+
+            sounds = ElevenLabsTouchSounds()
+            for reaction in TouchReaction:
+                sounds.get(reaction)
+                print(f"Touch sound ready: {reaction.value}", flush=True)
         elif args.touch_test:
             from backend.modules.voice_agent.infrastructure.serial_touch_test import run_touch_test
 

@@ -79,6 +79,11 @@ Connect `VCC` to the verified 3.3 V rail, `GND` to common ground, and `OUT` to `
 
 ## Touch reactions
 
-Connect the XPT2046 touch pins as listed above. Flash the current firmware before using touch reactions. During a USB voice session, the host receives touch samples alongside microphone audio and plays locally synthesized sounds through the laptop speaker. A double tap within 450 ms produces an ouch-like exclamation, rubbing produces a gentle hum, a hold produces a sustained chirp, and a single tap produces a short chirp. The face blinks on contact. Resistive touch measures one contact at a time, so double taps mean successive taps.
+Connect the XPT2046 touch pins as listed above. Flash the current firmware before using touch reactions. During a USB voice session, the host receives touch samples alongside microphone audio and plays ElevenLabs Sound Effects through the laptop speaker. A double tap within 450 ms produces an ouch-like exclamation, rubbing produces a gentle hum, a hold produces a sustained curious hum, and a single tap produces a short curious vocal chirp. The face blinks on contact. Resistive touch measures one contact at a time, so double taps mean successive taps.
 
 Test without starting the voice service using `python -m backend.main --touch-test COM6` from the project environment. Use the actual port and close other serial applications first. Add `--output-device INDEX` to select a host speaker. Touch thresholds use raw coordinates and may need adjustment for the installed panel. The separate raw microphone monitor does not report touch.
+
+
+ElevenLabs generates each reaction on first use with `ELEVENLABS_API_KEY` and stores the result in the ignored `.local/touch-sounds` directory. The first reaction can take several seconds and uses API credits. Subsequent touches reuse the cached audio. Edit `PROMPTS` in `backend/modules/voice_agent/infrastructure/touch_sound.py` to change the character sounds. Changing a prompt generates a new cache entry.
+
+To generate all four sounds before testing, run `python -m backend.main --prepare-touch-sounds` from the project environment. This uses credits for missing sounds. API errors are reported in the host log. The host needs network access and a key with Sound Effects permission and available credits.

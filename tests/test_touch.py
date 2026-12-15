@@ -1,8 +1,12 @@
 import unittest
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from backend.modules.voice_agent.infrastructure.serial_touch_protocol import StreamDecoder, TouchSample
 from backend.modules.voice_agent.infrastructure.touch_gestures import TouchGestures, TouchReaction
-from backend.modules.voice_agent.infrastructure.touch_sound import reaction_audio
+from backend.modules.voice_agent.infrastructure.touch_sound import ElevenLabsTouchSounds, MODEL, PROMPTS, SoundPrompt
 
 
 def sample(pressed=True, x=1000, y=1000):
@@ -46,8 +50,27 @@ class TouchTests(unittest.TestCase):
         self.assertEqual(gestures.update(sample(), 2.3), [TouchReaction.HOLD])
         self.assertEqual(gestures.update(sample(False), 2.4), [])
 
-    def test_reactions_produce_bounded_pcm(self):
-        for reaction in TouchReaction:
-            audio = reaction_audio(reaction)
-            self.assertGreater(len(audio), 1000)
-            self.assertEqual(len(audio) % 2, 0)
+    def test_generated_sound_is_cached_and_prompt_changes_invalidate_it(self):
+        with TemporaryDirectory() as directory:
+            sounds = ElevenLabsTouchSounds(Path(directory))
+            with patch.dict("os.environ", {"ELEVENLABS_API_KEY": "test-key"}), patch(
+                "backend.modules.voice_agent.infrastructure.touch_sound.urlopen",
+                return_value=BytesIO(b"\x01\x00" * 100),
+            ) as request:
+                first = sounds.get(TouchReaction.DOUBLE_TAP)
+                second = sounds.get(TouchReaction.DOUBLE_TAP)
+                self.assertEqual(first, second)
+                self.assertEqual(request.call_count, 1)
+                sent = request.call_args.args[0]
+                self.assertIn("output_format=pcm_24000", sent.full_url)
+                self.assertIn(MODEL.encode(), sent.data)
+                self.assertIn(b"Ouch!", sent.data)
+            with patch.dict("os.environ", {"ELEVENLABS_API_KEY": "test-key"}), patch.dict(
+                PROMPTS, {TouchReaction.DOUBLE_TAP: SoundPrompt("A different reaction.", 1.0)}
+            ), patch("backend.modules.voice_agent.infrastructure.touch_sound.urlopen",
+                     return_value=BytesIO(b"\x02\x00" * 100)) as request:
+                self.assertNotEqual(first, sounds.get(TouchReaction.DOUBLE_TAP))
+                self.assertEqual(request.call_count, 1)
+            with patch.dict("os.environ", {}, clear=True):
+                with self.assertRaisesRegex(RuntimeError, "ELEVENLABS_API_KEY"):
+                    sounds.get(TouchReaction.PET)
