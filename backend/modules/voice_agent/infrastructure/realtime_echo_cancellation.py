@@ -1,5 +1,6 @@
 """Remove laptop speaker echo from live microphone audio before Realtime turn detection."""
 
+import time
 from collections import deque
 from threading import Lock
 
@@ -16,6 +17,29 @@ from pywebrtc_audio import AudioProcessor
 
 
 SAMPLE_RATE = 16_000
+
+
+class RealtimePlaybackAudioGate(FrameProcessor):
+    """Send silence during playback and its short acoustic tail."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._speaking = False
+        self._mute_until = 0.0
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        await super().process_frame(frame, direction)
+        if isinstance(frame, BotStartedSpeakingFrame):
+            self._speaking = True
+        elif isinstance(frame, BotStoppedSpeakingFrame):
+            self._speaking = False
+            self._mute_until = time.monotonic() + 0.25
+        elif (
+            direction == FrameDirection.DOWNSTREAM and isinstance(frame, InputAudioRawFrame)
+            and (self._speaking or time.monotonic() < self._mute_until)
+        ):
+            frame.audio = bytes(len(frame.audio))
+        await self.push_frame(frame, direction)
 
 
 class EchoReferenceBuffer:

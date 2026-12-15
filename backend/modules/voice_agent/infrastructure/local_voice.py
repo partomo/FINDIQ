@@ -63,6 +63,7 @@ from backend.modules.voice_agent.infrastructure.realtime_echo_cancellation impor
     EchoReferenceBuffer,
     RealtimeEchoCanceller,
     RealtimeEchoReferenceTap,
+    RealtimePlaybackAudioGate,
 )
 from backend.modules.voice_agent.infrastructure.turn_timing import TurnTimingObserver
 from backend.modules.personal_memory.application.assistant import PersonalMemoryAssistant
@@ -331,6 +332,7 @@ def build_elevenlabs_realtime_service(
     model: str,
     input_language: str = "auto",
     personal_memory: PersonalMemoryAssistant | None = None,
+    allow_barge_in: bool = True,
 ) -> OpenAIRealtimeLLMService:
     """Build ElevenLabs Realtime through its OpenAI-compatible websocket API."""
     instructions = REALTIME_MEMORY_SYSTEM_PROMPT if personal_memory else REALTIME_SYSTEM_PROMPT
@@ -350,7 +352,7 @@ def build_elevenlabs_realtime_service(
                 turn_detection=realtime_events.SemanticTurnDetection(
                     eagerness="medium",
                     create_response=True,
-                    interrupt_response=True,
+                    interrupt_response=allow_barge_in,
                 ),
             ),
             output=realtime_events.AudioOutput(
@@ -497,20 +499,23 @@ def assemble_elevenlabs_realtime_worker(
     measure: bool = False,
     verbose: bool = False,
     personal_memory_enabled: bool = False,
+    allow_barge_in: bool = True,
 ) -> PipelineWorker:
     """Build a laptop worker with echo cancellation and speech barge-in for Realtime."""
     echo_reference = EchoReferenceBuffer()
     memory_state = RealtimeMemorySpeechState() if personal_memory_enabled else None
-    pipeline_processors: list[FrameProcessor] = [
-        transport.input(),
-        RealtimeEchoCanceller(echo_reference),
-    ]
+    pipeline_processors: list[FrameProcessor] = [transport.input()]
+    pipeline_processors.append(
+        RealtimeEchoCanceller(echo_reference) if allow_barge_in else RealtimePlaybackAudioGate()
+    )
     if memory_state is not None:
         pipeline_processors.append(RealtimeMemoryQuestionTracker(memory_state))
     pipeline_processors.append(realtime)
     if memory_state is not None:
         pipeline_processors.append(RealtimeMemorySpeechGate(memory_state))
-    pipeline_processors.extend((RealtimeEchoReferenceTap(echo_reference), transport.output()))
+    if allow_barge_in:
+        pipeline_processors.append(RealtimeEchoReferenceTap(echo_reference))
+    pipeline_processors.append(transport.output())
     pipeline = Pipeline(
         pipeline_processors
     )

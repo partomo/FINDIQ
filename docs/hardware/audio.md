@@ -41,6 +41,8 @@ The board receives 16 kHz mono PCM in `v` packets with a two-byte little-endian 
 
 The standard pipeline suppresses microphone input during playback. Realtime uses the output signal as an echo-cancellation reference and supports barge-in. Echo performance depends on volume and the physical assembly. Start at low amplifier gain and check for feedback.
 
+For smoother replies when speaker feedback interrupts Realtime, add `--no-barge-in`. This sends silence to the service during playback and for 250 ms afterward. Wait for the reply to finish before speaking again.
+
 For a raw microphone-to-laptop-speaker check, use `--serial-monitor COM6`.
 
 ## MAX98357A amplifier and speaker

@@ -65,6 +65,7 @@ def parse_arguments() -> argparse.Namespace:
         help="Use live INMP441 audio from a USB serial port as voice-agent input.",
     )
     parser.add_argument("--robot-speaker", action="store_true", help="Play replies through the ESP32 I2S speaker (requires --serial-input).")
+    parser.add_argument("--no-barge-in", action="store_true", help="Mute microphone input while Realtime replies play.")
     parser.add_argument(
         "--profile",
         choices=tuple(VOICE_PROFILES),
@@ -138,6 +139,8 @@ def parse_arguments() -> argparse.Namespace:
                 setattr(args, setting, default)
     if args.realtime_input_language != "auto" and args.voice_mode != "elevenlabs-realtime":
         parser.error("--realtime-input-language applies only to ElevenLabs Realtime mode.")
+    if args.no_barge_in and args.voice_mode != "elevenlabs-realtime":
+        parser.error("--no-barge-in applies only to ElevenLabs Realtime mode.")
     return args
 
 
@@ -235,6 +238,7 @@ def load_elevenlabs_realtime_settings(
     input_language: str = "auto",
     *,
     personal_memory_enabled: bool = False,
+    allow_barge_in: bool = True,
 ) -> "ElevenLabsRealtimeSettings":
     """Load settings for ElevenLabs' end-to-end realtime voice agent."""
     from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
@@ -261,6 +265,7 @@ def load_elevenlabs_realtime_settings(
         model=model,
         input_language=input_language,
         personal_memory_enabled=personal_memory_enabled,
+        allow_barge_in=allow_barge_in,
     )
 
 
@@ -294,6 +299,7 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
         realtime_settings = load_elevenlabs_realtime_settings(
             args.realtime_input_language,
             personal_memory_enabled=personal_memory is not None,
+            allow_barge_in=not args.no_barge_in,
         )
         client_secret = create_client_secret(realtime_settings)
         from backend.modules.voice_agent.infrastructure.local_voice import (
@@ -310,10 +316,12 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
                     model=realtime_settings.model,
                     input_language=realtime_settings.input_language,
                     personal_memory=personal_memory,
+                    allow_barge_in=not args.no_barge_in,
                 ),
                 measure=args.measure,
                 verbose=args.verbose,
                 personal_memory_enabled=personal_memory is not None,
+                allow_barge_in=not args.no_barge_in,
             )
 
         return build_realtime_worker

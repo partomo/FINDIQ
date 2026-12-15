@@ -60,6 +60,7 @@ class ElevenLabsRealtimeSettings:
     model: str
     input_language: str = "auto"
     personal_memory_enabled: bool = False
+    allow_barge_in: bool = True
 
     @property
     def instructions(self) -> str:
@@ -84,7 +85,10 @@ def create_client_secret(settings: ElevenLabsRealtimeSettings) -> str:
                         if settings.input_language != "auto"
                         else {}
                     ),
-                    "turn_detection": {"type": "semantic_vad", "eagerness": "medium"},
+                    "turn_detection": {
+                        "type": "semantic_vad", "eagerness": "medium",
+                        "interrupt_response": settings.allow_barge_in,
+                    },
                 },
                 "output": {"format": {"type": "audio/pcm"}, "voice": settings.voice_id},
             },
