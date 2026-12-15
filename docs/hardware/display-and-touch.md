@@ -65,6 +65,8 @@ When checking host compatibility, test the reference 128 × 64 monochrome bitmap
 
 During a USB voice session, a host error displays `ERROR` for at least three seconds. Closing the host sends the board to `SLEEPING`. If the host disappears, the board sleeps after five seconds without a heartbeat. Starting a new session wakes the face. The `?` serial command reports the face state when microphone streaming is stopped.
 
+On the LAN, the host sends `display.state` events to update the same face. A compatible peer can request `display.show_bitmap` with a 128 × 64 monochrome bitmap encoded as 1024 bytes in base64 or 2048 hexadecimal characters. Bits are read most significant first, row by row. The firmware scales the image to the TFT width. `timeout_ms` can restore the face automatically, and `display.clear_bitmap` restores it immediately. Bitmap content and Persian rendering still require an on-device check.
+
 ## TTP223 touch sensor
 
 ```mermaid

@@ -38,10 +38,15 @@ uint32_t lastHeartbeat = 0;
 bool errorShown = false;
 uint32_t errorShownAt = 0;
 bool sleepPending = false;
+FaceState networkFace = FaceState::Idle;
+bool bitmapActive = false;
+uint32_t bitmapShownAt = 0;
+uint32_t bitmapDuration = 0;
 
 void drawDiagnostic();
 
 void showNetworkSetup() {
+    bitmapActive = false;
     robotDisplay.suspend();
     openNetworkSetup();
     if (!networkSetupVisible()) robotDisplay.setState(FaceState::Error);
@@ -269,6 +274,34 @@ void loop() {
     pollNetworkSetup();
     if (setupWasVisible && !networkSetupVisible()) robotDisplay.setState(FaceState::Idle);
     pollNetworkAudio(isAudioMonitorActive() || networkSetupVisible());
+    if (const char* state = takeNetworkFaceState()) {
+        if (!isAudioMonitorActive() && !networkSetupVisible()) {
+            if (!strcmp(state, "idle")) networkFace = FaceState::Idle;
+            else if (!strcmp(state, "listening")) networkFace = FaceState::Listening;
+            else if (!strcmp(state, "processing")) networkFace = FaceState::Processing;
+            else if (!strcmp(state, "speaking")) networkFace = FaceState::Speaking;
+            else if (!strcmp(state, "error")) networkFace = FaceState::Error;
+            else if (!strcmp(state, "sleeping")) networkFace = FaceState::Sleeping;
+            if (!bitmapActive) robotDisplay.setState(networkFace);
+        }
+    }
+    const uint8_t* bitmap = nullptr;
+    uint32_t timeout = 0;
+    if (takeNetworkBitmap(bitmap, timeout)) {
+        if (bitmap && !isAudioMonitorActive() && !networkSetupVisible()) {
+            bitmapActive = true;
+            bitmapShownAt = now;
+            bitmapDuration = timeout;
+            robotDisplay.showBitmap(bitmap);
+        } else if (bitmapActive) {
+            bitmapActive = false;
+            if (!networkSetupVisible()) robotDisplay.setState(isAudioMonitorActive() ? FaceState::Idle : networkFace);
+        }
+    }
+    if (bitmapActive && bitmapDuration && now - bitmapShownAt >= bitmapDuration) {
+        bitmapActive = false;
+        robotDisplay.setState(networkFace);
+    }
     robotDisplay.update(now);
     if (stableTtp && !ttpHeld && now - ttpPressedAt >= kHoldMs) {
         ttpHeld = true;

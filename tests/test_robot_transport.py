@@ -2,11 +2,13 @@ import asyncio
 import json
 import unittest
 from unittest.mock import AsyncMock, patch
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 from pipecat.frames.frames import (
     CancelFrame, InputAudioRawFrame, InterruptionFrame, LLMFullResponseEndFrame,
     LLMFullResponseStartFrame, OutputAudioRawFrame, OutputTransportMessageFrame, TTSStoppedFrame,
+    UserStartedSpeakingFrame, UserStoppedSpeakingFrame,
 )
 from starlette.websockets import WebSocketDisconnect
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
@@ -30,6 +32,19 @@ class RobotTransportTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(settings.audio_out_enabled)
             self.assertEqual(settings.output_device_index, 3)
             self.assertIs(transport.output(), speaker)
+
+    async def test_lan_face_updates_follow_voice_activity(self):
+        socket = AsyncMock()
+        with patch("backend.modules.voice_agent.infrastructure.robot_transport.LocalAudioTransport") as local:
+            local.return_value.output.return_value = FrameProcessor()
+            transport = RobotTransport(socket, RobotSerializer(socket), TurnCoordinator(robot=True))
+            for frame in (UserStartedSpeakingFrame(), UserStoppedSpeakingFrame()):
+                await transport.display_observer.on_push_frame(
+                    SimpleNamespace(frame=frame, direction=FrameDirection.DOWNSTREAM)
+                )
+        messages = [json.loads(call.args[0]) for call in socket.send_text.await_args_list]
+        self.assertEqual([message["data"]["state"] for message in messages], ["listening", "processing"])
+        self.assertTrue(all(message["topic"] == "display.state" for message in messages))
 
     async def test_microphone_pcm_and_command_responses(self):
         socket = AsyncMock()

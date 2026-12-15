@@ -25,6 +25,7 @@ public:
     void blink();
     void update(uint32_t now);
     void suspend();
+    void showBitmap(const uint8_t* data);
     const char* stateLabel() const;
 
 private:

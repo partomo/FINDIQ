@@ -91,6 +91,20 @@ void RobotDisplay::suspend() {
     suspended_ = true;
 }
 
+void RobotDisplay::showBitmap(const uint8_t* data) {
+    if (!screen_ || !data) return;
+    suspend();
+    screen_->fillScreen(Cfg::BG_COLOR);
+    uint16_t row[240];
+    for (int y = 0; y < 120; ++y) {
+        for (int x = 0; x < 240; ++x) {
+            const int source = (y * 64 / 120) * 128 + (x * 128 / 240);
+            row[x] = data[source / 8] & (0x80 >> (source % 8)) ? TFT_WHITE : TFT_BLACK;
+        }
+        screen_->pushImage(0, 100 + y, 240, 1, row);
+    }
+}
+
 void RobotDisplay::resume() {
     if (suspended_ && screen_) {
         screen_->fillScreen(Cfg::BG_COLOR);
