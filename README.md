@@ -26,7 +26,6 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -X utf8 -m backend.main --prepare
 ```
-
 Start Ollama. If its desktop service is already running, go straight to the next block. Otherwise, run `ollama serve` in a separate terminal and leave it open. Pull the model once, then start the assistant.
 
 ```powershell
