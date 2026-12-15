@@ -74,9 +74,11 @@ class RobotTransportTests(unittest.IsolatedAsyncioTestCase):
 
     def test_websocket_rejects_a_missing_hello(self):
         client = TestClient(create_robot_app(lambda _transport, _coordinator: None), client=("127.0.0.1", 50000))
-        with client.websocket_connect("/ws/robot") as websocket:
-            with self.assertRaises(WebSocketDisconnect):
-                websocket.receive_text()
+        for _ in range(2):
+            with client.websocket_connect("/ws/robot") as websocket:
+                with self.assertRaises(WebSocketDisconnect) as error:
+                    websocket.receive_text()
+                self.assertEqual(error.exception.code, 1002)
 
     def test_device_controls_require_an_active_loopback_session(self):
         client = TestClient(create_robot_app(lambda _transport, _coordinator: None), client=("127.0.0.1", 50000))

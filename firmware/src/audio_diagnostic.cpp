@@ -133,7 +133,7 @@ bool startAudioDiagnostic() {
     return true;
 }
 
-void pollAudioDiagnostic() {
+void pollAudioDiagnostic(AudioPacketSink networkSink) {
     pollTestTone();
     size_t bytesRead = 0;
     if (i2s_read(kCapturePort, microphoneSamples, sizeof(microphoneSamples), &bytesRead, 0) != ESP_OK
@@ -142,6 +142,10 @@ void pollAudioDiagnostic() {
     uint16_t peak = 0;
     uint64_t sum = 0;
     convertMicrophoneSamples(count, peak, sum);
+    if (!audioStreaming && networkSink) {
+        networkSink(reinterpret_cast<const uint8_t*>(capturePcm), count * sizeof(capturePcm[0]));
+        return;
+    }
     if (audioStreaming) {
         if (isFramedStream()) {
             sendStreamPacket('M', reinterpret_cast<const uint8_t *>(capturePcm), count * sizeof(capturePcm[0]));

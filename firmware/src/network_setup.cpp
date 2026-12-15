@@ -220,6 +220,9 @@ void closeNetworkSetup() {
 
 bool networkSetupVisible() { return visible; }
 
+const char* networkHost() { return hasSettings ? saved.host : nullptr; }
+uint16_t networkHostPort() { return hasSettings ? saved.port : 0; }
+
 void pollNetworkSetup() {
     if (!visible) return;
     server.handleClient();

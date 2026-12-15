@@ -8,6 +8,7 @@
 #include "audio_diagnostic.h"
 #include "stream_packets.h"
 #ifndef AUDIO_MONITOR_ONLY
+#include "network_audio.h"
 #include "network_setup.h"
 #include "robot_display.h"
 #endif
@@ -267,6 +268,7 @@ void loop() {
     const bool setupWasVisible = networkSetupVisible();
     pollNetworkSetup();
     if (setupWasVisible && !networkSetupVisible()) robotDisplay.setState(FaceState::Idle);
+    pollNetworkAudio(isAudioMonitorActive() || networkSetupVisible());
     robotDisplay.update(now);
     if (stableTtp && !ttpHeld && now - ttpPressedAt >= kHoldMs) {
         ttpHeld = true;
@@ -274,6 +276,10 @@ void loop() {
         else showNetworkSetup();
     }
 #endif
+#ifndef AUDIO_MONITOR_ONLY
+    pollAudioDiagnostic(networkAudioSink());
+#else
     pollAudioDiagnostic();
+#endif
     delay(1);
 }

@@ -57,15 +57,18 @@ def create_robot_app(
         try:
             message = await asyncio.wait_for(socket.receive(), timeout=10)
             if message["type"] == "websocket.disconnect":
+                occupied = False
                 return
             hello = parse_envelope(message.get("text") or "")
             if (hello.get("topic") != "system.hello" or not isinstance(hello["data"].get("device_id"), str)
                     or not hello["data"]["device_id"].strip()):
                 raise ValueError("Expected system.hello")
         except (ValueError, RecursionError, TimeoutError):
+            occupied = False
             await socket.close(code=1002, reason="Expected RDP system.hello")
             return
         except WebSocketDisconnect:
+            occupied = False
             return
         except Exception:
             occupied = False
