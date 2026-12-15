@@ -31,7 +31,7 @@ class RobotTransportTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(settings.audio_in_enabled)
             self.assertTrue(settings.audio_out_enabled)
             self.assertEqual(settings.output_device_index, 3)
-            self.assertIs(transport.output(), speaker)
+            self.assertIsInstance(transport.output(), FrameProcessor)
 
     async def test_lan_face_updates_follow_voice_activity(self):
         socket = AsyncMock()

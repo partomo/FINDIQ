@@ -16,6 +16,7 @@ int16_t capturePcm[kSamples];
 int16_t playbackPcm[kSamples * 2];
 bool audioStreaming = false;
 bool microphoneEnabled = true;
+float microphoneMeanSquare = 0;
 uint32_t tonePosition = 0;
 bool toneActive = false;
 bool checkSignals = false;
@@ -143,9 +144,11 @@ void pollAudioDiagnostic(AudioPacketSink networkSink) {
     if (i2s_read(kCapturePort, microphoneSamples, sizeof(microphoneSamples), &bytesRead, 0) != ESP_OK
             || bytesRead == 0) return;
     const size_t count = bytesRead / sizeof(microphoneSamples[0]);
+    if (!count) return;
     uint16_t peak = 0;
     uint64_t sum = 0;
     convertMicrophoneSamples(count, peak, sum);
+    microphoneMeanSquare = static_cast<float>(sum) / count;
     if (!audioStreaming && networkSink) {
         networkSink(reinterpret_cast<const uint8_t*>(capturePcm), count * sizeof(capturePcm[0]));
         return;
@@ -172,6 +175,10 @@ bool setMicrophoneCaptureEnabled(bool enabled) {
     if (result != ESP_OK) return false;
     microphoneEnabled = enabled;
     return true;
+}
+
+float microphoneLevel() {
+    return microphoneEnabled ? sqrtf(microphoneMeanSquare) / 32768.0f : 0.0f;
 }
 
 void startAudioMonitor() {

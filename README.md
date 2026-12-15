@@ -151,11 +151,14 @@ Replies in this version play through the laptop speaker. Use `--output-device IN
 ```powershell
 .\.venv\Scripts\python.exe -m backend.robot_controls status
 .\.venv\Scripts\python.exe -m backend.robot_controls volume 0.5
+.\.venv\Scripts\python.exe -m backend.robot_controls restart
 ```
+
+Volume controls the laptop output for the connected robot session. Status reports device memory, Wi-Fi signal, microphone level and audio buffer metrics. Restart reboots the connected ESP32.
 
 ### Planned features
 
-The following sections specify the first physical release. Wi-Fi setup and LAN microphone streaming have firmware implementations. Physical verification, persistent mute and the complete interaction remain outstanding. [Implementation tasks](docs/TASKS.md)
+The following sections specify the first physical release. Wi-Fi setup, LAN microphone streaming and persistent mute have firmware implementations. Physical verification and the complete interaction remain outstanding. [Implementation tasks](docs/TASKS.md)
 
 #### Voice interaction
 

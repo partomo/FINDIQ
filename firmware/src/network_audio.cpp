@@ -18,6 +18,11 @@ uint8_t bitmap[1024] = {};
 bool bitmapChanged = false;
 bool bitmapVisible = false;
 uint32_t bitmapTimeout = 0;
+uint32_t lastTelemetry = 0;
+uint32_t microphoneDrops = 0;
+uint32_t restartAt = 0;
+uint32_t restartDelay = 0;
+bool restartPending = false;
 
 int hexDigit(char c) {
     if (c >= '0' && c <= '9') return c - '0';
@@ -59,6 +64,22 @@ void sendHello() {
     message["kind"] = "event";
     message["topic"] = "system.hello";
     message["data"]["device_id"] = deviceId;
+    sendDocument(message);
+}
+
+void sendTelemetry() {
+    JsonDocument message;
+    message["v"] = "1.0";
+    message["kind"] = "event";
+    message["topic"] = "sensor.telemetry";
+    JsonObject data = message["data"].to<JsonObject>();
+    data["free_heap"] = ESP.getFreeHeap();
+    data["wifi_rssi"] = WiFi.RSSI();
+    data["spk_buffered_bytes"] = 0;
+    data["spk_underruns"] = 0;
+    data["spk_level"] = 0;
+    data["mic_drops"] = microphoneDrops;
+    data["mic_level"] = microphoneLevel();
     sendDocument(message);
 }
 
@@ -110,6 +131,19 @@ void handleRequest(const uint8_t* payload, size_t length) {
         response["result"]["microphone"] = true;
         response["result"]["speaker"] = false;
         response["result"]["touchscreen"] = true;
+    } else if (!strcmp(method, "system.reboot")) {
+        const int delayMs = request["params"]["delay_ms"] | 500;
+        if (delayMs < 100 || delayMs > 5000) {
+            response["status"] = "error";
+            response["error"]["code"] = 400;
+            response["error"]["message"] = "Invalid restart delay";
+        } else {
+            restartAt = millis();
+            restartDelay = delayMs;
+            restartPending = true;
+            response["status"] = "ok";
+            response["result"]["restart_scheduled"] = true;
+        }
     } else if (!strcmp(method, "audio.abort") || !strcmp(method, "audio.eos")) {
         response["status"] = "ok";
         response["result"]["acknowledged"] = true;
@@ -127,6 +161,7 @@ void onSocketEvent(WStype_t type, uint8_t* payload, size_t length) {
             connected = true;
             captureEnabled = false;
             sendHello();
+            lastTelemetry = millis();
             break;
         case WStype_DISCONNECTED:
             connected = captureEnabled = false;
@@ -144,6 +179,7 @@ void onSocketEvent(WStype_t type, uint8_t* payload, size_t length) {
 void sendAudio(const uint8_t* data, size_t length) {
     if (!connected || !captureEnabled || !length || length > 2048 || length % 2) return;
     if (!socket.sendBIN(const_cast<uint8_t*>(data), length)) {
+        ++microphoneDrops;
         connected = captureEnabled = false;
         socket.disconnect();
     }
@@ -151,6 +187,7 @@ void sendAudio(const uint8_t* data, size_t length) {
 }
 
 void pollNetworkAudio(bool usbOrSetupActive) {
+    if (restartPending && millis() - restartAt >= restartDelay) ESP.restart();
     const char* host = networkHost();
     if (usbOrSetupActive || !host || WiFi.status() != WL_CONNECTED) {
         if (started) socket.disconnect();
@@ -164,6 +201,10 @@ void pollNetworkAudio(bool usbOrSetupActive) {
         started = true;
     }
     socket.loop();
+    if (connected && millis() - lastTelemetry >= 2000) {
+        lastTelemetry = millis();
+        sendTelemetry();
+    }
 }
 
 AudioPacketSink networkAudioSink() {

@@ -17,6 +17,7 @@ from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransp
 
 from backend.modules.voice_agent.application.turns import TurnCoordinator
 from backend.modules.voice_agent.infrastructure.face_state import FaceStateObserver
+from backend.modules.voice_agent.infrastructure.host_output_volume import HostOutputVolume
 from backend.modules.voice_agent.infrastructure.interaction_controls import RobotControls
 
 
@@ -130,7 +131,7 @@ class RobotPlayback(FrameProcessor):
 class RobotTransport(FastAPIWebsocketTransport):
     def __init__(
         self, socket: WebSocket, serializer: RobotSerializer, coordinator: TurnCoordinator,
-        *, output_device_index: int | None = None,
+        *, output_device_index: int | None = None, volume: HostOutputVolume | None = None,
     ):
         super().__init__(socket, FastAPIWebsocketParams(
             serializer=serializer, audio_in_enabled=True, audio_out_enabled=False,
@@ -149,7 +150,8 @@ class RobotTransport(FastAPIWebsocketTransport):
         self._local_audio = LocalAudioTransport(LocalAudioTransportParams(
             audio_in_enabled=False, audio_out_enabled=True, output_device_index=output_device_index,
         ))
-        self._robot_output = self._local_audio.output()
+        self.volume = volume or HostOutputVolume()
+        self._robot_output = Pipeline([self.volume, self._local_audio.output()])
 
     def input(self) -> Pipeline:
         return self._robot_input
