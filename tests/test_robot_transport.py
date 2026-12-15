@@ -1,7 +1,7 @@
 import asyncio
 import json
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 from pipecat.frames.frames import (
@@ -9,16 +9,28 @@ from pipecat.frames.frames import (
     LLMFullResponseStartFrame, OutputAudioRawFrame, OutputTransportMessageFrame, TTSStoppedFrame,
 )
 from starlette.websockets import WebSocketDisconnect
-from pipecat.processors.frame_processor import FrameDirection
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 
 from backend.robot_host import create_robot_app
 from backend.modules.voice_agent.application.turns import TurnCoordinator
 from backend.modules.voice_agent.infrastructure.robot_transport import (
-    MAX_MIC_BYTES, WIRE_RATE, RobotPlayback, RobotSerializer, parse_envelope,
+    MAX_MIC_BYTES, WIRE_RATE, RobotPlayback, RobotSerializer, RobotTransport, parse_envelope,
 )
 
 
 class RobotTransportTests(unittest.IsolatedAsyncioTestCase):
+    async def test_lan_replies_use_the_selected_laptop_output(self):
+        socket = AsyncMock()
+        speaker = FrameProcessor()
+        with patch("backend.modules.voice_agent.infrastructure.robot_transport.LocalAudioTransport") as local:
+            local.return_value.output.return_value = speaker
+            transport = RobotTransport(socket, RobotSerializer(socket), TurnCoordinator(robot=True), output_device_index=3)
+            settings = local.call_args.args[0]
+            self.assertFalse(settings.audio_in_enabled)
+            self.assertTrue(settings.audio_out_enabled)
+            self.assertEqual(settings.output_device_index, 3)
+            self.assertIs(transport.output(), speaker)
+
     async def test_microphone_pcm_and_command_responses(self):
         socket = AsyncMock()
         serializer = RobotSerializer(socket)

@@ -146,7 +146,7 @@ The host listens on `127.0.0.1:8765` by default. To accept a compatible network 
 .\.venv\Scripts\python.exe -X utf8 -m backend.main --robot --robot-bind 0.0.0.0
 ```
 
-The device introduces itself with an RDP 1.0 `system.hello` event. Control messages use JSON and audio uses binary 16 kHz mono signed 16-bit little-endian PCM. With a compatible device connected, run the following in a second terminal **on the host**. To exercise the transport without a board, run `.\.venv\Scripts\python.exe -m unittest tests.test_robot_transport`. [RDP reference protocol][saba-protocol]
+Replies in this version play through the laptop speaker. Use `--output-device INDEX` to select an output. The device introduces itself with an RDP 1.0 `system.hello` event. Control messages use JSON and audio uses binary 16 kHz mono signed 16-bit little-endian PCM. With a compatible device connected, run the following in a second terminal **on the host**. To exercise the transport without a board, run `.\.venv\Scripts\python.exe -m unittest tests.test_robot_transport`. [RDP reference protocol][saba-protocol]
 
 ```powershell
 .\.venv\Scripts\python.exe -m backend.robot_controls status

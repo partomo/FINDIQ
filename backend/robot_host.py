@@ -11,7 +11,10 @@ from backend.modules.voice_agent.application.turns import TurnCoordinator
 from backend.modules.voice_agent.infrastructure.robot_transport import RobotSerializer, RobotTransport, parse_envelope
 
 
-def create_robot_app(build_worker: Callable[[RobotTransport, TurnCoordinator], PipelineWorker]) -> FastAPI:
+def create_robot_app(
+    build_worker: Callable[[RobotTransport, TurnCoordinator], PipelineWorker],
+    *, output_device_index: int | None = None,
+) -> FastAPI:
     app = FastAPI()
     occupied = False
     active: dict = {}
@@ -87,7 +90,7 @@ def create_robot_app(build_worker: Callable[[RobotTransport, TurnCoordinator], P
                 return frame
 
             serializer.deserialize = receive_with_telemetry
-            transport = RobotTransport(socket, serializer, coordinator)
+            transport = RobotTransport(socket, serializer, coordinator, output_device_index=output_device_index)
             worker = build_worker(transport, coordinator)
             runner = WorkerRunner(handle_sigint=False)
 

@@ -13,6 +13,7 @@ from pipecat.pipeline.pipeline import Pipeline
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.serializers.base_serializer import FrameSerializer
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
+from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
 
 from backend.modules.voice_agent.application.turns import Acknowledge, CancelTurn, TurnCoordinator
 
@@ -146,17 +147,22 @@ class RobotPlayback(FrameProcessor):
 
 
 class RobotTransport(FastAPIWebsocketTransport):
-    def __init__(self, socket: WebSocket, serializer: RobotSerializer, coordinator: TurnCoordinator):
+    def __init__(
+        self, socket: WebSocket, serializer: RobotSerializer, coordinator: TurnCoordinator,
+        *, output_device_index: int | None = None,
+    ):
         super().__init__(socket, FastAPIWebsocketParams(
-            serializer=serializer, audio_in_enabled=True, audio_out_enabled=True,
-            audio_in_sample_rate=WIRE_RATE, audio_out_sample_rate=WIRE_RATE, audio_out_channels=1,
-            audio_out_10ms_chunks=2,
+            serializer=serializer, audio_in_enabled=True, audio_out_enabled=False,
+            audio_in_sample_rate=WIRE_RATE,
         ))
         self._robot_input = Pipeline([super().input(), RobotControls(coordinator)])
-        self._robot_output = Pipeline([RobotPlayback(), super().output()])
+        self._local_audio = LocalAudioTransport(LocalAudioTransportParams(
+            audio_in_enabled=False, audio_out_enabled=True, output_device_index=output_device_index,
+        ))
+        self._robot_output = self._local_audio.output()
 
     def input(self) -> Pipeline:
         return self._robot_input
 
-    def output(self) -> Pipeline:
+    def output(self) -> FrameProcessor:
         return self._robot_output
