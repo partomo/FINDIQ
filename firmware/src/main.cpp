@@ -49,7 +49,7 @@ void handleSerialCommand(char command) {
         case 'a': startAudioMonitor(); break;
         case 'x': stopAudioMonitor(); break;
 #ifndef AUDIO_MONITOR_ONLY
-        case 'd': drawDiagnostic(); break;
+        case 'd': robotDisplay.suspend(); drawDiagnostic(); break;
 #endif
     }
 }
