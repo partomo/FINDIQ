@@ -114,6 +114,8 @@ Connect the board to the RDP host over the LAN using a configured address and st
 
 **Prerequisites** T05, T08. [Specification](../README.md#connection-and-testing)
 
+The firmware implements the LAN handshake and microphone stream. Replies play on the laptop in this version. Physical wake, audio quality and echo checks remain outstanding.
+
 - [ ] With the microphone enabled, send idle audio to the host for wake detection, then stream a request and play the returned response.
 - [ ] Demonstrate half-duplex operation on hardware. Check that response audio does not re-enter conversation input and normal playback drains the queue.
 

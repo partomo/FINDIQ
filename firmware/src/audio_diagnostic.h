@@ -6,8 +6,10 @@
 void playSerialPcm(const uint8_t* data, size_t length);
 void stopSerialPlayback();
 
+using AudioPacketSink = void (*)(const uint8_t* data, size_t length);
+
 bool startAudioDiagnostic();
-void pollAudioDiagnostic();
+void pollAudioDiagnostic(AudioPacketSink networkSink = nullptr);
 void playAudioTestTone();
 void checkSpeakerSignals();
 void startAudioMonitor();
