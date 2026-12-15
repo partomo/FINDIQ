@@ -8,6 +8,7 @@
 #include "audio_diagnostic.h"
 #include "stream_packets.h"
 #ifndef AUDIO_MONITOR_ONLY
+#include "network_setup.h"
 #include "robot_display.h"
 #endif
 
@@ -38,9 +39,25 @@ uint32_t errorShownAt = 0;
 bool sleepPending = false;
 
 void drawDiagnostic();
+
+void showNetworkSetup() {
+    robotDisplay.suspend();
+    openNetworkSetup();
+    if (!networkSetupVisible()) robotDisplay.setState(FaceState::Error);
+}
+
+void hideNetworkSetup() {
+    closeNetworkSetup();
+    robotDisplay.setState(FaceState::Idle);
+}
 #endif
 
 void handleSerialCommand(char command) {
+#ifndef AUDIO_MONITOR_ONLY
+    // Keep the setup page visible while host state updates continue.
+    if (networkSetupVisible() && (command == 'i' || command == 'l' || command == 'p' ||
+        command == 's' || command == 'm' || command == 'e' || command == 'b' || command == 'd')) return;
+#endif
     switch (command) {
 #ifndef AUDIO_MONITOR_ONLY
         case 'i': robotDisplay.setState(FaceState::Idle); errorShown = sleepPending = false; break;
@@ -54,7 +71,7 @@ void handleSerialCommand(char command) {
             errorShownAt = millis();
             break;
         case 'h':
-            if (!hostActive) {
+            if (!hostActive && !networkSetupVisible()) {
                 robotDisplay.setState(FaceState::Idle);
                 errorShown = sleepPending = false;
             }
@@ -64,7 +81,11 @@ void handleSerialCommand(char command) {
         case 'q':
             hostActive = false;
             if (errorShown && millis() - errorShownAt < 3000) sleepPending = true;
-            else robotDisplay.setState(FaceState::Sleeping);
+            else if (!networkSetupVisible()) robotDisplay.setState(FaceState::Sleeping);
+            break;
+        case 'w':
+            if (networkSetupVisible()) hideNetworkSetup();
+            else showNetworkSetup();
             break;
         case '?':
             if (!isAudioMonitorActive()) Serial.printf("Face state: %s\n", robotDisplay.stateLabel());
@@ -73,8 +94,16 @@ void handleSerialCommand(char command) {
 #endif
         case 't': playAudioTestTone(); break;
         case 'u': checkSpeakerSignals(); break;
-        case 'a': setFramedStream(false); startAudioMonitor(); break;
-        case 'A': setFramedStream(true); startAudioMonitor(); break;
+        case 'a':
+#ifndef AUDIO_MONITOR_ONLY
+            if (networkSetupVisible()) hideNetworkSetup();
+#endif
+            setFramedStream(false); startAudioMonitor(); break;
+        case 'A':
+#ifndef AUDIO_MONITOR_ONLY
+            if (networkSetupVisible()) hideNetworkSetup();
+#endif
+            setFramedStream(true); startAudioMonitor(); break;
         case 'x': stopAudioMonitor(); break;
         case 'z': stopSerialPlayback(); break;
 #ifndef AUDIO_MONITOR_ONLY
@@ -155,7 +184,7 @@ void pollTouch(uint32_t now) {
             const TS_Point point = touchscreen.getPoint();
             lastX = constrain(point.x, 0, 4095);
             lastY = constrain(point.y, 0, 4095);
-            robotDisplay.blink();
+            if (!networkSetupVisible()) robotDisplay.blink();
         }
         if (isFramedStream() && isAudioMonitorActive()) {
             sendTouchSample(stableTouch, lastX, lastY);
@@ -204,6 +233,8 @@ void setup() {
     touchscreen.begin(SPI);
     drawDiagnostic();
     robotDisplay.begin(display);
+    beginNetworkSetup(display);
+    if (networkSetupVisible()) robotDisplay.suspend();
 #endif
     if (!startAudioDiagnostic()) {
         Serial.println("Audio diagnostic initialization failed");
@@ -224,19 +255,23 @@ void loop() {
     if (hostActive && now - lastHeartbeat > 5000) {
         hostActive = false;
         if (isAudioMonitorActive()) stopAudioMonitor();
-        robotDisplay.setState(FaceState::Sleeping);
+        if (!networkSetupVisible()) robotDisplay.setState(FaceState::Sleeping);
         errorShown = sleepPending = false;
     }
-    if (sleepPending && now - errorShownAt >= 3000) {
+    if (sleepPending && now - errorShownAt >= 3000 && !networkSetupVisible()) {
         robotDisplay.setState(FaceState::Sleeping);
         sleepPending = errorShown = false;
     }
-    if (!isAudioMonitorActive() || isFramedStream()) pollTouch(now);
-    if (!isAudioMonitorActive()) pollTtp223(now);
+    if (!networkSetupVisible() && (!isAudioMonitorActive() || isFramedStream())) pollTouch(now);
+    pollTtp223(now);
+    const bool setupWasVisible = networkSetupVisible();
+    pollNetworkSetup();
+    if (setupWasVisible && !networkSetupVisible()) robotDisplay.setState(FaceState::Idle);
     robotDisplay.update(now);
-    if (!isAudioMonitorActive() && stableTtp && !ttpHeld && now - ttpPressedAt >= kHoldMs) {
+    if (stableTtp && !ttpHeld && now - ttpPressedAt >= kHoldMs) {
         ttpHeld = true;
-        Serial.println("ttp223 hold");
+        if (networkSetupVisible()) hideNetworkSetup();
+        else showNetworkSetup();
     }
 #endif
     pollAudioDiagnostic();
