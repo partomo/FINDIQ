@@ -6,6 +6,7 @@
 #endif
 
 #include "audio_diagnostic.h"
+#include "stream_packets.h"
 #ifndef AUDIO_MONITOR_ONLY
 #include "robot_display.h"
 #endif
@@ -30,6 +31,11 @@ uint32_t ttpChangedAt = 0;
 uint32_t ttpPressedAt = 0;
 bool ttpHeld = false;
 RobotDisplay robotDisplay;
+bool hostActive = false;
+uint32_t lastHeartbeat = 0;
+bool errorShown = false;
+uint32_t errorShownAt = 0;
+bool sleepPending = false;
 
 void drawDiagnostic();
 #endif
@@ -37,27 +43,88 @@ void drawDiagnostic();
 void handleSerialCommand(char command) {
     switch (command) {
 #ifndef AUDIO_MONITOR_ONLY
-        case 'i': robotDisplay.setState(FaceState::Idle); break;
-        case 'l': robotDisplay.setState(FaceState::Listening); break;
-        case 'p': robotDisplay.setState(FaceState::Processing); break;
-        case 's': robotDisplay.setState(FaceState::Speaking); break;
-        case 'm': robotDisplay.setState(FaceState::MicrophoneOff); break;
-        case 'e': robotDisplay.setState(FaceState::Error); break;
+        case 'i': robotDisplay.setState(FaceState::Idle); errorShown = sleepPending = false; break;
+        case 'l': robotDisplay.setState(FaceState::Listening); errorShown = sleepPending = false; break;
+        case 'p': robotDisplay.setState(FaceState::Processing); errorShown = sleepPending = false; break;
+        case 's': robotDisplay.setState(FaceState::Speaking); errorShown = sleepPending = false; break;
+        case 'm': robotDisplay.setState(FaceState::MicrophoneOff); errorShown = sleepPending = false; break;
+        case 'e':
+            robotDisplay.setState(FaceState::Error);
+            errorShown = true;
+            errorShownAt = millis();
+            break;
+        case 'h':
+            if (!hostActive) {
+                robotDisplay.setState(FaceState::Idle);
+                errorShown = sleepPending = false;
+            }
+            hostActive = true;
+            lastHeartbeat = millis();
+            break;
+        case 'q':
+            hostActive = false;
+            if (errorShown && millis() - errorShownAt < 3000) sleepPending = true;
+            else robotDisplay.setState(FaceState::Sleeping);
+            break;
+        case '?':
+            if (!isAudioMonitorActive()) Serial.printf("Face state: %s\n", robotDisplay.stateLabel());
+            break;
         case 'b': robotDisplay.blink(); break;
 #endif
         case 't': playAudioTestTone(); break;
-        case 'a': startAudioMonitor(); break;
+        case 'u': checkSpeakerSignals(); break;
+        case 'a': setFramedStream(false); startAudioMonitor(); break;
+        case 'A': setFramedStream(true); startAudioMonitor(); break;
         case 'x': stopAudioMonitor(); break;
+        case 'z': stopSerialPlayback(); break;
 #ifndef AUDIO_MONITOR_ONLY
-        case 'd': drawDiagnostic(); break;
+        case 'd': robotDisplay.suspend(); drawDiagnostic(); break;
 #endif
+    }
+}
+
+// Host audio packets are 'v', a little-endian byte count, then PCM16 mono.
+void pollHostSerial() {
+    enum class Phase { Command, LengthLow, LengthHigh, Payload };
+    static Phase phase = Phase::Command;
+    static uint16_t length = 0;
+    static size_t received = 0;
+    static uint32_t lastByteAt = 0;
+    static uint8_t payload[640];
+    if (phase != Phase::Command && millis() - lastByteAt > 250) phase = Phase::Command;
+    while (Serial.available()) {
+        const uint8_t byte = Serial.read();
+        lastByteAt = millis();
+        switch (phase) {
+            case Phase::Command:
+                if (byte == 'v') phase = Phase::LengthLow;
+                else handleSerialCommand(static_cast<char>(byte));
+                break;
+            case Phase::LengthLow:
+                length = byte;
+                phase = Phase::LengthHigh;
+                break;
+            case Phase::LengthHigh:
+                length |= static_cast<uint16_t>(byte) << 8;
+                received = 0;
+                phase = length && length <= sizeof(payload) && length % 2 == 0
+                    ? Phase::Payload : Phase::Command;
+                break;
+            case Phase::Payload:
+                payload[received++] = byte;
+                if (received == length) {
+                    playSerialPcm(payload, length);
+                    phase = Phase::Command;
+                }
+                break;
+        }
     }
 }
 
 #ifndef AUDIO_MONITOR_ONLY
 void drawDiagnostic() {
     display.fillScreen(TFT_BLACK);
-    display.setRotation(0);
+    display.setRotation(kDisplayRotation);
     const uint16_t colors[] = {TFT_RED, TFT_GREEN, TFT_BLUE};
     for (int i = 0; i < 3; ++i) {
         display.fillRect(i * 80, 0, 80, 20, colors[i]);
@@ -75,6 +142,8 @@ void drawDiagnostic() {
 }
 
 void pollTouch(uint32_t now) {
+    static uint32_t lastSampleAt = 0;
+    static uint16_t lastX = 0, lastY = 0;
     const bool reading = touchscreen.touched();
     if (reading != lastTouch) {
         lastTouch = reading;
@@ -82,11 +151,26 @@ void pollTouch(uint32_t now) {
     }
     if (now - touchChangedAt >= kDebounceMs && stableTouch != reading) {
         stableTouch = reading;
-        Serial.printf("touch %s\n", stableTouch ? "pressed" : "released");
+        if (stableTouch) {
+            const TS_Point point = touchscreen.getPoint();
+            lastX = constrain(point.x, 0, 4095);
+            lastY = constrain(point.y, 0, 4095);
+            robotDisplay.blink();
+        }
+        if (isFramedStream() && isAudioMonitorActive()) {
+            sendTouchSample(stableTouch, lastX, lastY);
+            lastSampleAt = now;
+        } else {
+            Serial.printf("touch %s\n", stableTouch ? "pressed" : "released");
+        }
     }
-    if (stableTouch) {
+    if (stableTouch && now - lastSampleAt >= 50) {
         const TS_Point point = touchscreen.getPoint();
-        Serial.printf("touch raw x=%d y=%d z=%d\n", point.x, point.y, point.z);
+        lastX = constrain(point.x, 0, 4095);
+        lastY = constrain(point.y, 0, 4095);
+        lastSampleAt = now;
+        if (isFramedStream() && isAudioMonitorActive()) sendTouchSample(true, lastX, lastY);
+        else if (!isAudioMonitorActive()) Serial.printf("touch raw x=%d y=%d z=%d\n", point.x, point.y, point.z);
     }
 }
 
@@ -101,9 +185,9 @@ void pollTtp223(uint32_t now) {
     if (stableTtp) {
         ttpPressedAt = now;
         ttpHeld = false;
-        Serial.println("ttp223 pressed");
+        if (!isAudioMonitorActive()) Serial.println("ttp223 pressed");
     } else {
-        Serial.println(ttpHeld ? "ttp223 released after hold" : "ttp223 tapped");
+        if (!isAudioMonitorActive()) Serial.println(ttpHeld ? "ttp223 released after hold" : "ttp223 tapped");
     }
     if (stableTtp) return;
 }
@@ -111,6 +195,7 @@ void pollTtp223(uint32_t now) {
 }
 
 void setup() {
+    Serial.setRxBufferSize(4096);
     Serial.begin(921600);
 #ifndef AUDIO_MONITOR_ONLY
     pinMode(kTtp223, INPUT);
@@ -131,16 +216,24 @@ void setup() {
 }
 
 void loop() {
+    pollHostSerial();
 #ifndef AUDIO_MONITOR_ONLY
     const uint32_t now = millis();
 #endif
-    if (Serial.available()) handleSerialCommand(Serial.read());
 #ifndef AUDIO_MONITOR_ONLY
-    if (!isAudioMonitorActive()) {
-        pollTouch(now);
-        pollTtp223(now);
-        robotDisplay.update(now);
+    if (hostActive && now - lastHeartbeat > 5000) {
+        hostActive = false;
+        if (isAudioMonitorActive()) stopAudioMonitor();
+        robotDisplay.setState(FaceState::Sleeping);
+        errorShown = sleepPending = false;
     }
+    if (sleepPending && now - errorShownAt >= 3000) {
+        robotDisplay.setState(FaceState::Sleeping);
+        sleepPending = errorShown = false;
+    }
+    if (!isAudioMonitorActive() || isFramedStream()) pollTouch(now);
+    if (!isAudioMonitorActive()) pollTtp223(now);
+    robotDisplay.update(now);
     if (!isAudioMonitorActive() && stableTtp && !ttpHeld && now - ttpPressedAt >= kHoldMs) {
         ttpHeld = true;
         Serial.println("ttp223 hold");

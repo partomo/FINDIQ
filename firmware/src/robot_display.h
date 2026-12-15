@@ -1,6 +1,11 @@
 #pragma once
 
 #include <TFT_eSPI.h>
+#include "face_engine/AnimationManager.h"
+#include "face_engine/BlinkSystem.h"
+#include "face_engine/EmotionManager.h"
+
+constexpr uint8_t kDisplayRotation = 2;
 
 enum class FaceState {
     Idle,
@@ -9,6 +14,7 @@ enum class FaceState {
     Speaking,
     MicrophoneOff,
     Error,
+    Sleeping,
 };
 
 class RobotDisplay {
@@ -18,16 +24,25 @@ public:
     void setGaze(float x, float y);
     void blink();
     void update(uint32_t now);
+    void suspend();
+    const char* stateLabel() const;
 
 private:
-    TFT_eSPI* screen_ = nullptr;
-    FaceState state_ = FaceState::Idle;
-    float gazeX_ = 0.0f;
-    float gazeY_ = 0.0f;
-    uint32_t nextBlink_ = 0;
-    uint32_t blinkUntil_ = 0;
-    uint32_t lastFrame_ = 0;
-    bool dirty_ = true;
+    void resume();
+    void drawMouth(uint32_t now);
+    void drawStateLabel();
+    EyeState resolveEye(Side side) const;
 
-    void render(uint32_t now);
+    TFT_eSPI* screen_ = nullptr;
+    TFT_eSprite* left_ = nullptr;
+    TFT_eSprite* right_ = nullptr;
+    TFT_eSprite* mouth_ = nullptr;
+    FaceState state_ = FaceState::Idle;
+    int lastMouthFrame_ = -1;
+    int lastLabelState_ = -1;
+    EmotionManager emotion_;
+    AnimationManager animation_;
+    BlinkSystem blink_;
+    uint32_t lastFrame_ = 0;
+    bool suspended_ = false;
 };

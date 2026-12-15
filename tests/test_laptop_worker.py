@@ -104,7 +104,7 @@ class LaptopWorkerTests(unittest.IsolatedAsyncioTestCase):
                     patch.object(local_voice, "build_stt", side_effect=lambda *_args: PassThrough())
                 )
                 tts_builder = patches.enter_context(
-                    patch.object(local_voice, "build_tts", side_effect=lambda *_args: speech)
+                    patch.object(local_voice, "build_tts", side_effect=lambda *_args, **_kwargs: speech)
                 )
                 ollama = patches.enter_context(patch.object(local_voice, "OLLamaLLMService", return_value=model))
                 gemini = patches.enter_context(patch.object(local_voice, "OpenAILLMService", return_value=model))
@@ -257,7 +257,7 @@ class LaptopWorkerTests(unittest.IsolatedAsyncioTestCase):
                     restarted_model = ModelDouble()
                     ollama.side_effect = lambda **_kwargs: restarted_model
                     stt_builder.side_effect = lambda *_args: PassThrough()
-                    tts_builder.side_effect = lambda *_args: SpeechDouble()
+                    tts_builder.side_effect = lambda *_args, **_kwargs: SpeechDouble()
                     transport.return_value.input.return_value = PassThrough()
                     transport.return_value.output.return_value = PassThrough()
                     started = asyncio.get_running_loop().create_future()

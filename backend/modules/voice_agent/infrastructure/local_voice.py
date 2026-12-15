@@ -26,6 +26,7 @@ from pipecat.frames.frames import (
 )
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
+from pipecat.observers.base_observer import BaseObserver
 from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.aggregators.llm_response_universal import (
     LLMContextAggregatorPair,
@@ -51,6 +52,7 @@ from backend.modules.voice_agent.infrastructure.bilingual_tts import BilingualTT
 from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
     REALTIME_MEMORY_SYSTEM_PROMPT,
     REALTIME_SYSTEM_PROMPT,
+    SHORT_SPOKEN_REPLY,
 )
 from backend.modules.voice_agent.infrastructure.realtime_personal_memory import (
     RealtimeMemoryQuestionTracker,
@@ -62,6 +64,7 @@ from backend.modules.voice_agent.infrastructure.realtime_echo_cancellation impor
     EchoReferenceBuffer,
     RealtimeEchoCanceller,
     RealtimeEchoReferenceTap,
+    RealtimePlaybackAudioGate,
 )
 from backend.modules.voice_agent.infrastructure.turn_timing import TurnTimingObserver
 from backend.modules.personal_memory.application.assistant import PersonalMemoryAssistant
@@ -85,7 +88,7 @@ SYSTEM_PROMPT = (
     "You are Fındıq, a small, friendly robot. Reply in the language of the latest user request "
     "(Persian or English), unless the user asks for a different language. Write Persian in "
     "Persian script. You may keep English terms in English in Persian replies when appropriate. "
-    "Keep replies concise, warm, and slightly playful. "
+    + SHORT_SPOKEN_REPLY + "Keep replies warm and slightly playful. "
     "Do not use Markdown or emoji in ordinary replies. If a request is unclear, ask one short "
     "clarifying question. You are currently a conversational companion; do not claim to perform "
     "actions outside this conversation."
@@ -330,6 +333,7 @@ def build_elevenlabs_realtime_service(
     model: str,
     input_language: str = "auto",
     personal_memory: PersonalMemoryAssistant | None = None,
+    allow_barge_in: bool = True,
 ) -> OpenAIRealtimeLLMService:
     """Build ElevenLabs Realtime through its OpenAI-compatible websocket API."""
     instructions = REALTIME_MEMORY_SYSTEM_PROMPT if personal_memory else REALTIME_SYSTEM_PROMPT
@@ -349,7 +353,7 @@ def build_elevenlabs_realtime_service(
                 turn_detection=realtime_events.SemanticTurnDetection(
                     eagerness="medium",
                     create_response=True,
-                    interrupt_response=True,
+                    interrupt_response=allow_barge_in,
                 ),
             ),
             output=realtime_events.AudioOutput(
@@ -467,9 +471,13 @@ def assemble_voice_worker(
             context.assistant(),
         ]
     )
+    display_observer = getattr(transport, "display_observer", None)
+    observers = ([TurnTimingObserver()] if measure else []) + (
+        [display_observer] if isinstance(display_observer, BaseObserver) else []
+    )
     worker = PipelineWorker(
         pipeline,
-        observers=[TurnTimingObserver()] if measure else None,
+        observers=observers or None,
         enable_rtvi=False,
         idle_timeout_secs=None,
         params=PipelineParams(
@@ -492,26 +500,33 @@ def assemble_elevenlabs_realtime_worker(
     measure: bool = False,
     verbose: bool = False,
     personal_memory_enabled: bool = False,
+    allow_barge_in: bool = True,
 ) -> PipelineWorker:
     """Build a laptop worker with echo cancellation and speech barge-in for Realtime."""
     echo_reference = EchoReferenceBuffer()
     memory_state = RealtimeMemorySpeechState() if personal_memory_enabled else None
-    pipeline_processors: list[FrameProcessor] = [
-        transport.input(),
-        RealtimeEchoCanceller(echo_reference),
-    ]
+    pipeline_processors: list[FrameProcessor] = [transport.input()]
+    pipeline_processors.append(
+        RealtimeEchoCanceller(echo_reference) if allow_barge_in else RealtimePlaybackAudioGate()
+    )
     if memory_state is not None:
         pipeline_processors.append(RealtimeMemoryQuestionTracker(memory_state))
     pipeline_processors.append(realtime)
     if memory_state is not None:
         pipeline_processors.append(RealtimeMemorySpeechGate(memory_state))
-    pipeline_processors.extend((RealtimeEchoReferenceTap(echo_reference), transport.output()))
+    if allow_barge_in:
+        pipeline_processors.append(RealtimeEchoReferenceTap(echo_reference))
+    pipeline_processors.append(transport.output())
     pipeline = Pipeline(
         pipeline_processors
     )
+    display_observer = getattr(transport, "display_observer", None)
+    observers = ([TurnTimingObserver(verbose=verbose)] if measure or verbose else [])
+    if isinstance(display_observer, BaseObserver):
+        observers.append(display_observer)
     return PipelineWorker(
         pipeline,
-        observers=[TurnTimingObserver(verbose=verbose)] if measure or verbose else None,
+        observers=observers or None,
         enable_rtvi=False,
         idle_timeout_secs=None,
         params=PipelineParams(

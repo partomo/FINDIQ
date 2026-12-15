@@ -55,13 +55,15 @@ flowchart LR
 
 The display and touch controller share the SPI clock and data-out lines, with separate chip-selects and bus settings for each device. The touchscreen IRQ is left open because the firmware polls touch state over SPI and GPIO6 is used by the INMP441 data line. Start with `T_DO` as the only peripheral output on GPIO13. Connect TFT `SDO` to GPIO13 for display readback only after verifying that both outputs release the line when their corresponding device is deselected.
 
-Set the display rotation before calibrating. Record raw touch coordinates at the four corners and the center. Check that the mapped coordinates match the drawn targets, including the on-screen start control.
+Set the display rotation before calibrating. Record raw touch coordinates at the four corners and the center. Check that the mapped coordinates match the drawn calibration targets. The current face preview does not draw an on-screen start control.
 
 The diagnostic firmware logs raw coordinates and TTP223 press, tap, hold, and release events over serial. Its initial high-level touch assumptions are provisional until checked against the installed breakout.
 
-The firmware also provides idle, listening, processing, speaking, microphone-off, and error face states with blinking and gaze offsets. Use serial keys `i`, `l`, `p`, `s`, `m`, and `e` to preview them, and `b` to trigger a blink. These preview controls support host-independent layout checks. Connect the states to RDP events as part of robot integration.
+The firmware uses the Robot Face Engine eyes and adapts the mouth shapes from [ESP32-S3 AI Companion](https://github.com/jlamb001/esp32-ai-companion). Its MIT notice is in `firmware/src/face_engine/COMPANION_LICENSE`. The display uses rotation 2 (180 degrees from rotation 0) for both the face and the diagnostic. Raw touch readings remain unchanged and must be mapped for this orientation when calibration is added. Separate eye and mouth sprites avoid visible full-screen clearing. Speaking keeps the normal eye shape open while the mouth animates. The face occupies rows 0–219; rows 225–319 show the current English state label. A divider remains above the centered label. The TFT_eSPI build requires `LOAD_GLCD` for the label font when `USER_SETUP_LOADED` is set. The label updates only when the state changes. The existing Robot Face Engine animation helpers provide blinking and gaze movement. Use serial keys `i`, `l`, `p`, `s`, `m`, and `e` to preview idle, listening, processing, speaking, microphone-off and error, and `b` to blink. Press `d` for the display diagnostic, then any face-state key or `b` to resume. These keys remain available for local previews. During a USB voice session the host sends state changes automatically. Speaking motion is timed while audio is playing and does not follow individual phonemes. Replacing the state label with answer text remains future work.
 
-When checking host compatibility, test the reference 128 × 64 monochrome bitmap on the TFT. Design the eyes and Persian text layout for the TFT resolution. Full-resolution color images require a separate protocol decision. [Saba display protocol](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/PROTOCOL.md#3-display-subsystem--full-screen-text-mode)
+When checking host compatibility, test the reference 128 × 64 monochrome bitmap on the TFT. Answer text rendering, including Persian and right-to-left layout, remains future work. Full-resolution color images require a separate protocol decision. [Saba display protocol](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/PROTOCOL.md#3-display-subsystem--full-screen-text-mode)
+
+During a USB voice session, a host error displays `ERROR` for at least three seconds. Closing the host sends the board to `SLEEPING`. If the host disappears, the board sleeps after five seconds without a heartbeat. Starting a new session wakes the face. The `?` serial command reports the face state when microphone streaming is stopped.
 
 ## TTP223 touch sensor
 
@@ -73,3 +75,18 @@ flowchart LR
 ```
 
 Connect `VCC` to the verified 3.3 V rail, `GND` to common ground, and `OUT` to `IO7` (GPIO7). Use direct output mode so the signal follows the finger throughout a press. Check the module's polarity and jumper settings, then measure or log the output at rest, during a tap, while held, and after release. Test again with the sensor mounted behind its intended enclosure surface. [Tontek TTP223 specifications](https://www.tontek.com.tw/product/product2?idx=243&lang=en)
+
+
+## Touch reactions
+
+Connect the XPT2046 touch pins as listed above. Flash the current firmware before using touch reactions. During a USB voice session, the host receives touch samples alongside microphone audio and plays ElevenLabs Sound Effects through the laptop speaker. A double tap within 450 ms produces an ouch-like exclamation, rubbing produces a gentle hum, a hold produces a sustained curious hum, and a single tap produces a short curious vocal chirp. The face blinks on contact. Resistive touch measures one contact at a time, so double taps mean successive taps.
+
+Test without starting the voice service using `python -m backend.main --touch-test COM6` from the project environment. Use the actual port and close other serial applications first. Add `--output-device INDEX` to select a host speaker. Touch thresholds use raw coordinates and may need adjustment for the installed panel. The separate raw microphone monitor does not report touch.
+
+
+ElevenLabs generates each reaction on first use with `ELEVENLABS_API_KEY` and stores the result in the ignored `.local/touch-sounds` directory. The first reaction can take several seconds and uses API credits. Subsequent touches reuse the cached audio. Edit `PROMPTS` in `backend/modules/voice_agent/infrastructure/touch_sound.py` to change the character sounds. Changing a prompt generates a new cache entry.
+
+To generate all four sounds before testing, run `python -m backend.main --prepare-touch-sounds` from the project environment. This uses credits for missing sounds. API errors are reported in the host log. The host needs network access and a key with Sound Effects permission and available credits.
+
+
+Offline voice previews can be generated with the installed Piper English Amy model using `python scripts/generate_touch_sounds.py`. The script writes `local-double_tap.wav`, `local-pet.wav`, `local-tap.wav`, `local-hold.wav`, and `local-laugh.wav` under `.local/touch-sounds`. The first four are played in preference to ElevenLabs effects. The laugh is a preview and has no assigned gesture. These voices are locally synthesized and differ from the Realtime voice. Remove or rename a local WAV to use the ElevenLabs path for that gesture.

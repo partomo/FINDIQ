@@ -26,20 +26,24 @@ flowchart LR
 
 GPIO6 carries INMP441 data. Leave the touchscreen `T_IRQ` pin unconnected; the firmware polls the XPT2046 over SPI so the touchscreen and microphone can operate together.
 
-### USB microphone input to the voice agent
+### USB voice and display integration
 
-Upload the audio-only firmware and run the host voice pipeline with the board microphone as input. AI replies use the configured speech synthesis provider and play through the selected laptop speaker. By default, the voice agent waits for its wake phrase; pass `--always-listen` for a bench conversation without the wake phrase. Close Arduino Serial Monitor before starting so it releases the board's port.
+Upload the full `esp32-s3-uno` firmware. Close Serial Monitor before starting the host so it can own the USB port. The host sends English state labels to the face display while receiving microphone PCM. Add `--robot-speaker` to play replies through the connected MAX98357A; without it, replies play on the laptop.
 
 ```powershell
-python -m platformio run -e esp32-s3-audio-monitor -t upload --upload-port COM8
-.\.venv\Scripts\python.exe -m backend.main --serial-input COM8 --profile gemini
+python -m platformio run -d firmware -e esp32-s3-uno -t upload --upload-port COM6
+.\.venv\Scripts\python.exe -m backend.main --serial-input COM6 --robot-speaker --always-listen
 ```
 
-Replace `COM8` if Windows assigned a different port. This example selects the configured Gemini language model with local Whisper and Piper speech. Remove `--profile gemini` to use the default local Ollama model. By default, the voice agent waits for its wake phrase; pass `--always-listen` only when intentionally testing without one. Choose another output with `--output-device` after listing devices with `python -m backend.main --list-devices`. Press `Ctrl+C` to stop.
+The default profile uses local speech models and Ollama. Prepare the required models and start Ollama first. Remove `--always-listen` to require the wake phrase. To use the configured cloud voice agent, add `--profile elevenlabs-realtime` instead of `--always-listen`. This streams microphone audio to ElevenLabs and requires its API key. Press `Ctrl+C` to stop. Change `COM6` if the board uses another port.
 
-The standard laptop pipeline drops microphone frames while the selected laptop speaker is playing a reply. ElevenLabs Realtime instead applies WebRTC acoustic echo cancellation to the INMP441 stream using the laptop speaker audio as a reference, then leaves the microphone open for barge-in. Speak naturally over a response to interrupt it. Echo cancellation depends on room acoustics, speaker volume, and USB audio timing; use headphones or lower speaker volume if the model reacts to residual speaker echo.
+The board receives 16 kHz mono PCM in `v` packets with a two-byte little-endian length and at most 640 payload bytes. Single-byte commands select face states, and `z` clears queued speaker audio on interruption. Microphone PCM remains an unframed stream while monitoring is active. Touch events are not forwarded in this mode. Mouth movement is timed during the speaking state and does not follow individual phonemes.
 
-For a raw microphone-to-speaker check that bypasses speech recognition and response generation, use the separate `--serial-monitor COM8` diagnostic mode.
+The standard pipeline suppresses microphone input during playback. Realtime uses the output signal as an echo-cancellation reference and supports barge-in. Echo performance depends on volume and the physical assembly. Start at low amplifier gain and check for feedback.
+
+For smoother replies when speaker feedback interrupts Realtime, add `--no-barge-in`. This sends silence to the service during playback and for 250 ms afterward. Wait for the reply to finish before speaking again.
+
+For a raw microphone-to-laptop-speaker check, use `--serial-monitor COM6`.
 
 ## MAX98357A amplifier and speaker
 
@@ -65,3 +69,7 @@ flowchart LR
 | `SPK+`, `SPK-` | The two speaker leads, one per output. The speaker connects across the output pair. |
 
 Check the breakout's `SD` or `MODE` and `GAIN` defaults before changing them. Play a short test tone at low volume and confirm that the selected I²S channel reaches the speaker. If the speaker is silent, check power, shutdown mode, the selected channel, and the three I²S signals. Repeat with the display on and Wi-Fi active, then check in the robot software that playback stays out of the conversation input.
+
+With the full firmware running and the host voice session stopped, send `t` over serial at 921600 baud to play a two-second 440 Hz tone on both I²S channels. Startup reports `Speaker I2S ready` after driver and pin initialization. This confirms software initialization only. Audible output also requires a powered amplifier and a connected speaker.
+
+Send `u` to play the same tone and count observed GPIO level transitions on BCLK, LRCLK and data. Nonzero counts show activity at the ESP32 pins. They do not verify signal timing, wiring at the amplifier or speaker output. Run this command with USB microphone streaming stopped so its text report does not enter the PCM stream.
