@@ -4,6 +4,7 @@
 #include <ArduinoJson.h>
 #include <WebSocketsClient.h>
 #include <WiFi.h>
+#include <mbedtls/base64.h>
 
 #include "network_setup.h"
 
@@ -12,6 +13,36 @@ WebSocketsClient socket;
 bool started = false;
 bool connected = false;
 bool captureEnabled = false;
+char pendingFaceState[16] = {};
+uint8_t bitmap[1024] = {};
+bool bitmapChanged = false;
+bool bitmapVisible = false;
+uint32_t bitmapTimeout = 0;
+
+int hexDigit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+bool decodeBitmap(JsonVariantConst params) {
+    const char* hex = params["bitmap_hex"] | "";
+    const char* base64 = params["bitmap_base64"] | "";
+    if (*hex) {
+        if (strlen(hex) != sizeof(bitmap) * 2) return false;
+        for (size_t i = 0; i < sizeof(bitmap); ++i) {
+            const int high = hexDigit(hex[2 * i]), low = hexDigit(hex[2 * i + 1]);
+            if (high < 0 || low < 0) return false;
+        }
+        for (size_t i = 0; i < sizeof(bitmap); ++i)
+            bitmap[i] = (hexDigit(hex[2 * i]) << 4) | hexDigit(hex[2 * i + 1]);
+        return true;
+    }
+    size_t written = 0;
+    return *base64 && mbedtls_base64_decode(bitmap, sizeof(bitmap), &written,
+        reinterpret_cast<const unsigned char*>(base64), strlen(base64)) == 0 && written == sizeof(bitmap);
+}
 
 void sendDocument(JsonDocument& document) {
     String message;
@@ -32,10 +63,19 @@ void sendHello() {
 }
 
 void handleRequest(const uint8_t* payload, size_t length) {
-    if (length > 2048) return;
+    if (length > 4096) return;
     JsonDocument request;
     if (deserializeJson(request, payload, length)) return;
     const char* kind = request["kind"] | "";
+    if (!strcmp(request["v"] | "", "1.0") && !strcmp(kind, "event") &&
+        !strcmp(request["topic"] | "", "display.state")) {
+        const char* state = request["data"]["state"] | "";
+        if (!strcmp(state, "idle") || !strcmp(state, "listening") || !strcmp(state, "processing") ||
+            !strcmp(state, "speaking") || !strcmp(state, "error")) {
+            strlcpy(pendingFaceState, state, sizeof(pendingFaceState));
+        }
+        return;
+    }
     const char* id = request["id"] | "";
     const char* method = request["method"] | "";
     if (strcmp(request["v"] | "", "1.0") || strcmp(kind, "req") || !*id) return;
@@ -48,6 +88,23 @@ void handleRequest(const uint8_t* payload, size_t length) {
         captureEnabled = request["params"]["stream"].as<bool>();
         response["status"] = "ok";
         response["result"]["stream"] = captureEnabled;
+    } else if (!strcmp(method, "display.show_bitmap")) {
+        const int64_t timeout = request["params"]["timeout_ms"] | 0;
+        if (timeout < 0 || timeout > 3600000 || !decodeBitmap(request["params"])) {
+            response["status"] = "error";
+            response["error"]["code"] = 400;
+            response["error"]["message"] = "Invalid bitmap or timeout";
+        } else {
+            bitmapTimeout = static_cast<uint32_t>(timeout);
+            bitmapChanged = bitmapVisible = true;
+            response["status"] = "ok";
+            response["result"]["screen_state"] = "bitmap_active";
+        }
+    } else if (!strcmp(method, "display.clear_bitmap")) {
+        bitmapVisible = false;
+        bitmapChanged = true;
+        response["status"] = "ok";
+        response["result"]["screen_state"] = "face";
     } else if (!strcmp(method, "system.get_capabilities")) {
         response["status"] = "ok";
         response["result"]["microphone"] = true;
@@ -73,6 +130,9 @@ void onSocketEvent(WStype_t type, uint8_t* payload, size_t length) {
             break;
         case WStype_DISCONNECTED:
             connected = captureEnabled = false;
+            bitmapVisible = false;
+            bitmapChanged = true;
+            strlcpy(pendingFaceState, "sleeping", sizeof(pendingFaceState));
             break;
         case WStype_TEXT:
             if (connected) handleRequest(payload, length);
@@ -108,4 +168,20 @@ void pollNetworkAudio(bool usbOrSetupActive) {
 
 AudioPacketSink networkAudioSink() {
     return connected && captureEnabled ? sendAudio : nullptr;
+}
+
+const char* takeNetworkFaceState() {
+    static char state[sizeof(pendingFaceState)];
+    if (!pendingFaceState[0]) return nullptr;
+    strlcpy(state, pendingFaceState, sizeof(state));
+    pendingFaceState[0] = 0;
+    return state;
+}
+
+bool takeNetworkBitmap(const uint8_t*& data, uint32_t& timeoutMs) {
+    if (!bitmapChanged) return false;
+    bitmapChanged = false;
+    data = bitmapVisible ? bitmap : nullptr;
+    timeoutMs = bitmapTimeout;
+    return true;
 }

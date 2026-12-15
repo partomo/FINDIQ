@@ -140,6 +140,8 @@ Build the display and cue outputs around the documented conversation states.
 
 **Prerequisites** T07. [Specification](../README.md#connection-and-testing)
 
+The host sends LAN display states and the firmware applies them to the face renderer. Recoverable robot service errors request a short laptop output cue. Physical display, bitmap and cue acceptance checks remain outstanding.
+
 - [ ] Show two-dimensional gaze, blinking and distinct idle, listening, processing, speaking and microphone-off feedback. Check English fixed messages and right-to-left Persian content on the actual TFT.
 - [ ] Exercise the reference 128 × 64 bitmap and native layout. Demonstrate the spoken Beepo! cue with the listening expression and a distinct ready beep for error recovery.
 

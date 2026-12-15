@@ -46,6 +46,7 @@ from piper.download_voices import download_voice
 
 from backend.modules.voice_agent.application.current_datetime import CurrentDateTimeAssistant
 from backend.modules.voice_agent.application.turns import Acknowledge, SpeechStart, SubmitRequest, TurnCoordinator
+from backend.modules.voice_agent.infrastructure.audio_cues import ready_beep
 from backend.modules.voice_agent.infrastructure.context_compaction import ConversationContextCompactor
 from backend.modules.voice_agent.infrastructure.bilingual_stt import BilingualSTT
 from backend.modules.voice_agent.infrastructure.bilingual_tts import BilingualTTS
@@ -488,7 +489,9 @@ def assemble_voice_worker(
 
     @worker.event_handler("on_pipeline_error")
     async def on_pipeline_error(_worker, _frame):
-        coordinator.service_failed(coordinator.turn_id)
+        feedback = coordinator.service_failed(coordinator.turn_id)
+        if feedback and feedback.ready_beep and not getattr(_frame, "fatal", False):
+            await _worker.queue_frame(ready_beep(SAMPLE_RATE_OUT))
 
     return worker
 

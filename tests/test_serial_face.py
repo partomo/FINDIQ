@@ -21,7 +21,7 @@ class SerialFaceTests(unittest.IsolatedAsyncioTestCase):
         send = AsyncMock(return_value=True)
         observer = SerialFaceObserver(send, TurnCoordinator(), realtime=True)
         clock = SimpleNamespace(monotonic=lambda: 10.0)
-        with patch("backend.modules.voice_agent.infrastructure.serial_face.time", clock):
+        with patch("backend.modules.voice_agent.infrastructure.face_state.time", clock):
             await observer.on_push_frame(SimpleNamespace(frame=ErrorFrame("Service failed"), direction=FrameDirection.UPSTREAM))
             await observer.on_push_frame(SimpleNamespace(frame=UserStartedSpeakingFrame(), direction=FrameDirection.DOWNSTREAM))
             self.assertEqual(send.await_args_list[0].args, (b"e",))

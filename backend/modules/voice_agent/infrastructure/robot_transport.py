@@ -3,7 +3,7 @@
 import json
 import asyncio
 
-from fastapi import WebSocket
+from fastapi import WebSocket, WebSocketDisconnect
 from pipecat.frames.frames import (
     CancelFrame, Frame, InputAudioRawFrame, InputTransportMessageFrame, InterruptionFrame,
     LLMFullResponseEndFrame, LLMFullResponseStartFrame, OutputAudioRawFrame,
@@ -16,6 +16,7 @@ from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPI
 from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
 
 from backend.modules.voice_agent.application.turns import Acknowledge, CancelTurn, TurnCoordinator
+from backend.modules.voice_agent.infrastructure.face_state import FaceStateObserver
 
 
 WIRE_RATE = 16_000
@@ -156,6 +157,15 @@ class RobotTransport(FastAPIWebsocketTransport):
             audio_in_sample_rate=WIRE_RATE,
         ))
         self._robot_input = Pipeline([super().input(), RobotControls(coordinator)])
+        async def send_face_state(state: str) -> bool:
+            message = {"v": "1.0", "kind": "event", "topic": "display.state", "data": {"state": state}}
+            try:
+                await socket.send_text(json.dumps(message))
+            except (OSError, RuntimeError, WebSocketDisconnect):
+                return False
+            return True
+
+        self.display_observer = FaceStateObserver(send_face_state, coordinator, realtime=False)
         self._local_audio = LocalAudioTransport(LocalAudioTransportParams(
             audio_in_enabled=False, audio_out_enabled=True, output_device_index=output_device_index,
         ))
