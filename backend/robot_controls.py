@@ -29,7 +29,7 @@ def main() -> int:
     parser.add_argument("--host-url", default="http://127.0.0.1:8765")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("status", help="Read device capabilities and latest telemetry.")
-    volume = commands.add_parser("volume", help="Set speaker volume from 0 to 1.")
+    volume = commands.add_parser("volume", help="Set laptop playback volume for the robot session from 0 to 1.")
     volume.add_argument("level", type=float)
     commands.add_parser("restart", help="Restart the connected robot.")
     args = parser.parse_args()

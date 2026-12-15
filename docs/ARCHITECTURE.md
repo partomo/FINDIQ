@@ -16,6 +16,8 @@ The coordinator tracks idle, listening, processing, and speaking. It uses speech
 
 ## Planned Device Runtime
 
+The device publishes periodic RDP telemetry with free heap, Wi-Fi signal, microphone level and dropped packets. The host exposes loopback-only status and restart controls. Volume applies to the laptop playback stream for the connected robot session.
+
 The screen state label and a TTP223 tap send the same start action to the host. USB and LAN adapters feed the shared interaction handler. A tap during a response cancels playback and reopens listening. The device handles muted and disconnected feedback locally.
 
 The device owns microphone mute. It persists the setting in NVS and stops the I2S input driver while muted. A three-point touchscreen calibration maps raw coordinates to the microphone control. Playback already underway continues on the laptop.

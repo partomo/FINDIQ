@@ -8,6 +8,7 @@ from pipecat.pipeline.worker import PipelineWorker
 from pipecat.workers.runner import WorkerRunner
 
 from backend.modules.voice_agent.application.turns import TurnCoordinator
+from backend.modules.voice_agent.infrastructure.host_output_volume import HostOutputVolume
 from backend.modules.voice_agent.infrastructure.robot_transport import RobotSerializer, RobotTransport, parse_envelope
 
 
@@ -40,7 +41,9 @@ def create_robot_app(
     async def robot_volume(request: Request, level: float):
         if not 0 <= level <= 1:
             raise HTTPException(422, "Volume must be between 0 and 1.")
-        return await controller(request).call("audio.set_volume", level=level)
+        controller(request)
+        active["volume"].set_level(level)
+        return {"level": level, "output": "laptop"}
 
     @app.post("/robot/restart")
     async def robot_restart(request: Request):
@@ -77,7 +80,8 @@ def create_robot_app(
         try:
             coordinator = TurnCoordinator(robot=True)
             serializer = RobotSerializer(socket)
-            active.update(serializer=serializer, hello=hello["data"], telemetry=asyncio.Queue(maxsize=1))
+            volume = HostOutputVolume()
+            active.update(serializer=serializer, hello=hello["data"], telemetry=asyncio.Queue(maxsize=1), volume=volume)
             original_deserialize = serializer.deserialize
 
             async def receive_with_telemetry(data):
@@ -93,7 +97,7 @@ def create_robot_app(
                 return frame
 
             serializer.deserialize = receive_with_telemetry
-            transport = RobotTransport(socket, serializer, coordinator, output_device_index=output_device_index)
+            transport = RobotTransport(socket, serializer, coordinator, output_device_index=output_device_index, volume=volume)
             worker = build_worker(transport, coordinator)
             runner = WorkerRunner(handle_sigint=False)
 

@@ -179,6 +179,8 @@ Give the host a way to inspect and exercise the device during integration.
 
 **Prerequisites** T05, T09. [Specification](../README.md#planned-features)
 
+Firmware reports telemetry and handles restart requests. Host controls expose status, laptop playback volume and device restart. Stimulus and restart checks on the physical board remain outstanding.
+
 - [ ] Report Wi-Fi signal strength, free memory, buffer state and audio level. Verify the readings change under a known stimulus.
 - [ ] Provide repeatable Python controls for status, volume and device restart. Verify restart and reconnection using a real device and document the commands.
 
