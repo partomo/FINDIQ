@@ -26,6 +26,7 @@ public:
     void update(uint32_t now);
     void suspend();
     void showBitmap(const uint8_t* data);
+    void setMicrophoneControl(bool enabled, bool calibrated);
     const char* stateLabel() const;
 
 private:
@@ -46,4 +47,6 @@ private:
     BlinkSystem blink_;
     uint32_t lastFrame_ = 0;
     bool suspended_ = false;
+    bool microphoneEnabled_ = true;
+    bool touchCalibrated_ = false;
 };

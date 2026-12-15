@@ -164,6 +164,8 @@ Give the touchscreen local control of microphone capture and transmission.
 
 **Prerequisites** T07, T09, T11. [Specification](../README.md#voice-interaction)
 
+Firmware stores the microphone setting in NVS and stops the I2S capture driver when muted. The on-screen control requires three-point touch calibration. Physical power-cycle and transmission checks remain outstanding.
+
 - [ ] Measure that muting stops capture and outgoing audio, including during idle wake detection. A response already in progress finishes and follow-up listening respects mute.
 - [ ] After a power cycle the microphone remains off. A start tap shows Microphone off and a distinct expression. Verify that the microphone control restores capture.
 

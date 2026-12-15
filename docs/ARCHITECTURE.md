@@ -16,6 +16,8 @@ The coordinator tracks idle, listening, processing, and speaking. It uses speech
 
 ## Planned Device Runtime
 
+The device owns microphone mute. It persists the setting in NVS and stops the I2S input driver while muted. A three-point touchscreen calibration maps raw coordinates to the microphone control. Playback already underway continues on the laptop.
+
 The host sends RDP `display.state` events for LAN face updates. A shared voice activity observer translates state changes for USB and LAN adapters. Recoverable robot service errors can play a short cue through the selected laptop output.
 
 The firmware offers a temporary password-protected setup access point on first boot and when the TTP223 is held. A browser submits Wi-Fi credentials and the laptop address and port. The device tests Wi-Fi association before replacing its versioned Preferences record in NVS. A failed attempt leaves the previous record intact and the setup page available. The HTTP routes accept requests on the setup interface only. The saved host address is used by the firmware WebSocket client. The host enables microphone streaming after the RDP handshake. The client retries a lost connection and yields to USB voice input or network setup. USB voice sessions continue to use laptop audio output by default.

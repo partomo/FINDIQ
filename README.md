@@ -161,7 +161,7 @@ The following sections specify the first physical release. Wi-Fi setup and LAN m
 
 With its microphone enabled, the idle robot will stream audio to the host for wake detection. A wake phrase alone or a start tap will show the listening face and play “Beepo!”. A wake phrase followed by a question in the same utterance will submit the question directly. A tap while listening will reset the 30-second window. A tap during processing or playback will cancel the current response and reopen listening.
 
-The touchscreen microphone toggle will stop capture and transmission while allowing an active response to finish. Mute will persist across restarts. A start tap while muted will show “Microphone off” with a distinct expression. Fixed display messages will be in English.
+The touchscreen microphone toggle stops capture and transmission while allowing an active response to finish. Mute persists across restarts. Calibrate the touchscreen once using the `c` serial command before using the microphone button. A touch outside the button while muted shows “Microphone off”. Fixed display messages are in English.
 
 #### Network setup
 

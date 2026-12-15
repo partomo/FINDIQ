@@ -91,6 +91,12 @@ void RobotDisplay::suspend() {
     suspended_ = true;
 }
 
+void RobotDisplay::setMicrophoneControl(bool enabled, bool calibrated) {
+    microphoneEnabled_ = enabled;
+    touchCalibrated_ = calibrated;
+    lastLabelState_ = -1;
+}
+
 void RobotDisplay::showBitmap(const uint8_t* data) {
     if (!screen_ || !data) return;
     suspend();
@@ -124,7 +130,12 @@ void RobotDisplay::drawStateLabel() {
     screen_->setTextSize(2);
     screen_->setTextColor(Cfg::EYE_COLOR, Cfg::BG_COLOR);
     screen_->setTextDatum(MC_DATUM);
-    screen_->drawString(labelFor(state_), 120, 276);
+    screen_->drawString(labelFor(state_), 120, 269);
+    screen_->fillRoundRect(40, 292, 160, 25, 5, microphoneEnabled_ ? TFT_DARKGREEN : TFT_MAROON);
+    screen_->setTextSize(1);
+    screen_->setTextColor(TFT_WHITE, microphoneEnabled_ ? TFT_DARKGREEN : TFT_MAROON);
+    screen_->drawString(!touchCalibrated_ ? "CALIBRATE TOUCH" :
+                       microphoneEnabled_ ? "MIC ON - TAP TO MUTE" : "MIC OFF - TAP TO ENABLE", 120, 304);
     lastLabelState_ = key;
 }
 

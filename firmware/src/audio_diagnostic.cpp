@@ -15,6 +15,7 @@ int32_t microphoneSamples[kSamples];
 int16_t capturePcm[kSamples];
 int16_t playbackPcm[kSamples * 2];
 bool audioStreaming = false;
+bool microphoneEnabled = true;
 uint32_t tonePosition = 0;
 bool toneActive = false;
 bool checkSignals = false;
@@ -78,7 +79,8 @@ void convertMicrophoneSamples(size_t count, uint16_t &peak, uint64_t &sum) {
 }
 }
 
-bool startAudioDiagnostic() {
+bool startAudioDiagnostic(bool captureEnabled) {
+    microphoneEnabled = captureEnabled;
     i2s_config_t capture = {};
     capture.mode = static_cast<i2s_mode_t>(I2S_MODE_MASTER | I2S_MODE_RX);
     capture.sample_rate = kSampleRate;
@@ -92,6 +94,7 @@ bool startAudioDiagnostic() {
     capture.tx_desc_auto_clear = false;
     capture.fixed_mclk = 0;
     if (i2s_driver_install(kCapturePort, &capture, 0, nullptr) != ESP_OK) return false;
+    if (!captureEnabled && i2s_stop(kCapturePort) != ESP_OK) return false;
     i2s_pin_config_t capturePins = {};
     capturePins.bck_io_num = 4;
     capturePins.ws_io_num = 5;
@@ -135,6 +138,7 @@ bool startAudioDiagnostic() {
 
 void pollAudioDiagnostic(AudioPacketSink networkSink) {
     pollTestTone();
+    if (!microphoneEnabled) return;
     size_t bytesRead = 0;
     if (i2s_read(kCapturePort, microphoneSamples, sizeof(microphoneSamples), &bytesRead, 0) != ESP_OK
             || bytesRead == 0) return;
@@ -160,6 +164,14 @@ void pollAudioDiagnostic(AudioPacketSink networkSink) {
     const uint32_t rms = static_cast<uint32_t>(sqrt(static_cast<double>(sum) / count));
     Serial.printf("mic samples=%u rms=%lu peak=%u\n",
                   static_cast<unsigned>(count), static_cast<unsigned long>(rms), peak);
+}
+
+bool setMicrophoneCaptureEnabled(bool enabled) {
+    if (microphoneEnabled == enabled) return true;
+    const esp_err_t result = enabled ? i2s_start(kCapturePort) : i2s_stop(kCapturePort);
+    if (result != ESP_OK) return false;
+    microphoneEnabled = enabled;
+    return true;
 }
 
 void startAudioMonitor() {

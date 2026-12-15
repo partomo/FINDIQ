@@ -45,6 +45,8 @@ Check the backlight and show solid red, green, and blue screens plus a border. V
 
 ## Touchscreen controller
 
+The microphone button appears below the face label. To calibrate it, stop the host session, open a serial terminal at 921600 baud and send `c`. Touch and release each of the three targets. Calibration is stored in NVS and can be repeated with `c`. After calibration, tap the button to toggle capture. The microphone setting persists after restart. Check the mapped button and verify that no microphone samples reach the host while muted on the actual device.
+
 Identify the touch controller from its marking. Use the following SPI wiring when the controller and header match, as with an XPT2046 variant carrying these labels. [XPTEK XPT2046 datasheet](https://files.waveshare.com/upload/9/98/XPT2046-EN.pdf)
 
 ```mermaid
