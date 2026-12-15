@@ -1,4 +1,6 @@
 import asyncio
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
@@ -16,6 +18,16 @@ from pipecat.workers.runner import WorkerRunner
 
 from backend import main
 from backend.modules.voice_agent.infrastructure import local_voice
+
+
+class LaptopOutputConfigurationTests(unittest.TestCase):
+    def test_robot_speaker_is_disabled_for_this_version(self):
+        with patch.object(sys, "argv", ["findiq", "--serial-input", "COM6", "--robot-speaker"]):
+            with contextlib.redirect_stderr(io.StringIO()) as stderr:
+                with self.assertRaises(SystemExit) as result:
+                    main.parse_arguments()
+        self.assertEqual(result.exception.code, 2)
+        self.assertIn("Remove --robot-speaker", stderr.getvalue())
 
 
 class PassThrough(FrameProcessor):

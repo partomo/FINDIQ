@@ -28,11 +28,11 @@ GPIO6 carries INMP441 data. Leave the touchscreen `T_IRQ` pin unconnected; the f
 
 ### USB voice and display integration
 
-Upload the full `esp32-s3-uno` firmware. Close Serial Monitor before starting the host so it can own the USB port. The host sends English state labels to the face display while receiving microphone PCM. Add `--robot-speaker` to play replies through the connected MAX98357A; without it, replies play on the laptop.
+Upload the full `esp32-s3-uno` firmware. Close Serial Monitor before starting the host so it can own the USB port. The host sends English state labels to the face display while receiving microphone PCM. Replies play on the laptop in this version. Use the speaker diagnostic below to check the MAX98357A separately.
 
 ```powershell
 python -m platformio run -d firmware -e esp32-s3-uno -t upload --upload-port COM6
-.\.venv\Scripts\python.exe -m backend.main --serial-input COM6 --robot-speaker --always-listen
+.\.venv\Scripts\python.exe -m backend.main --serial-input COM6 --always-listen
 ```
 
 The default profile uses local speech models and Ollama. Prepare the required models and start Ollama first. Remove `--always-listen` to require the wake phrase. To use the configured cloud voice agent, add `--profile elevenlabs-realtime` instead of `--always-listen`. This streams microphone audio to ElevenLabs and requires its API key. Press `Ctrl+C` to stop. Change `COM6` if the board uses another port.

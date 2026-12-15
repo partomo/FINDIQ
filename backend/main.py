@@ -66,7 +66,7 @@ def parse_arguments() -> argparse.Namespace:
         metavar="PORT",
         help="Use live INMP441 audio from a USB serial port as voice-agent input.",
     )
-    parser.add_argument("--robot-speaker", action="store_true", help="Play replies through the ESP32 I2S speaker (requires --serial-input).")
+    parser.add_argument("--robot-speaker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--no-barge-in", action="store_true", help="Mute microphone input while Realtime replies play.")
     parser.add_argument(
         "--profile",
@@ -122,8 +122,8 @@ def parse_arguments() -> argparse.Namespace:
         help="Local SQLite file for owner-approved personal memory (default: .local/personal-memory.sqlite3).",
     )
     args = parser.parse_args()
-    if args.robot_speaker and not args.serial_input:
-        parser.error("--robot-speaker requires --serial-input.")
+    if args.robot_speaker:
+        parser.error("Robot speaker playback is disabled for this version. Remove --robot-speaker to use the laptop.")
     defaults = {"voice_mode": "pipeline", "llm_provider": "ollama", "tts_provider": "local"}
     if args.profile:
         selected = VOICE_PROFILES[args.profile]
@@ -373,7 +373,7 @@ async def run_voice(args: argparse.Namespace) -> None:
         from backend.modules.voice_agent.infrastructure.serial_voice_transport import SerialAudioTransport
 
         transport = SerialAudioTransport(
-            args.serial_input, output_device_index=args.output_device, robot_speaker=args.robot_speaker,
+            args.serial_input, output_device_index=args.output_device,
         )
     else:
         from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
@@ -451,7 +451,7 @@ def main() -> int:
 
             from backend.robot_host import create_robot_app
 
-            app = create_robot_app(voice_worker_factory(args))
+            app = create_robot_app(voice_worker_factory(args), output_device_index=args.output_device)
             uvicorn.run(app, host=args.robot_bind, port=args.robot_port, ws_max_size=65536)
         elif args.prepare_touch_sounds:
             from backend.modules.voice_agent.infrastructure.touch_gestures import TouchReaction

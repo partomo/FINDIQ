@@ -5,3 +5,5 @@
 !.env.example
 __pycache__/
 .pio/
+/.scratch/
+/.codex-attachments/
