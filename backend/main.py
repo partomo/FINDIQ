@@ -64,6 +64,7 @@ def parse_arguments() -> argparse.Namespace:
         metavar="PORT",
         help="Use live INMP441 audio from a USB serial port as voice-agent input.",
     )
+    parser.add_argument("--robot-speaker", action="store_true", help="Play replies through the ESP32 I2S speaker (requires --serial-input).")
     parser.add_argument(
         "--profile",
         choices=tuple(VOICE_PROFILES),
@@ -118,6 +119,8 @@ def parse_arguments() -> argparse.Namespace:
         help="Local SQLite file for owner-approved personal memory (default: .local/personal-memory.sqlite3).",
     )
     args = parser.parse_args()
+    if args.robot_speaker and not args.serial_input:
+        parser.error("--robot-speaker requires --serial-input.")
     defaults = {"voice_mode": "pipeline", "llm_provider": "ollama", "tts_provider": "local"}
     if args.profile:
         selected = VOICE_PROFILES[args.profile]
@@ -359,7 +362,9 @@ async def run_voice(args: argparse.Namespace) -> None:
     if args.serial_input:
         from backend.modules.voice_agent.infrastructure.serial_voice_transport import SerialAudioTransport
 
-        transport = SerialAudioTransport(args.serial_input, output_device_index=args.output_device)
+        transport = SerialAudioTransport(
+            args.serial_input, output_device_index=args.output_device, robot_speaker=args.robot_speaker,
+        )
     else:
         from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
 
@@ -372,6 +377,8 @@ async def run_voice(args: argparse.Namespace) -> None:
             )
         )
     coordinator = TurnCoordinator(always_listen=args.always_listen)
+    if args.serial_input:
+        transport.configure_display(coordinator, realtime=args.voice_mode == "elevenlabs-realtime")
     worker = build_worker(transport, coordinator)
 
     @worker.event_handler("on_pipeline_started")

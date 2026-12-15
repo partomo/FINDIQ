@@ -48,9 +48,48 @@ void handleSerialCommand(char command) {
         case 't': playAudioTestTone(); break;
         case 'a': startAudioMonitor(); break;
         case 'x': stopAudioMonitor(); break;
+        case 'z': stopSerialPlayback(); break;
 #ifndef AUDIO_MONITOR_ONLY
         case 'd': robotDisplay.suspend(); drawDiagnostic(); break;
 #endif
+    }
+}
+
+// Host audio packets are 'v', a little-endian byte count, then PCM16 mono.
+void pollHostSerial() {
+    enum class Phase { Command, LengthLow, LengthHigh, Payload };
+    static Phase phase = Phase::Command;
+    static uint16_t length = 0;
+    static size_t received = 0;
+    static uint32_t lastByteAt = 0;
+    static uint8_t payload[640];
+    if (phase != Phase::Command && millis() - lastByteAt > 250) phase = Phase::Command;
+    while (Serial.available()) {
+        const uint8_t byte = Serial.read();
+        lastByteAt = millis();
+        switch (phase) {
+            case Phase::Command:
+                if (byte == 'v') phase = Phase::LengthLow;
+                else handleSerialCommand(static_cast<char>(byte));
+                break;
+            case Phase::LengthLow:
+                length = byte;
+                phase = Phase::LengthHigh;
+                break;
+            case Phase::LengthHigh:
+                length |= static_cast<uint16_t>(byte) << 8;
+                received = 0;
+                phase = length && length <= sizeof(payload) && length % 2 == 0
+                    ? Phase::Payload : Phase::Command;
+                break;
+            case Phase::Payload:
+                payload[received++] = byte;
+                if (received == length) {
+                    playSerialPcm(payload, length);
+                    phase = Phase::Command;
+                }
+                break;
+        }
     }
 }
 
@@ -111,6 +150,7 @@ void pollTtp223(uint32_t now) {
 }
 
 void setup() {
+    Serial.setRxBufferSize(4096);
     Serial.begin(921600);
 #ifndef AUDIO_MONITOR_ONLY
     pinMode(kTtp223, INPUT);
@@ -134,13 +174,13 @@ void loop() {
 #ifndef AUDIO_MONITOR_ONLY
     const uint32_t now = millis();
 #endif
-    if (Serial.available()) handleSerialCommand(Serial.read());
+    pollHostSerial();
 #ifndef AUDIO_MONITOR_ONLY
     if (!isAudioMonitorActive()) {
         pollTouch(now);
         pollTtp223(now);
-        robotDisplay.update(now);
     }
+    robotDisplay.update(now);
     if (!isAudioMonitorActive() && stableTtp && !ttpHeld && now - ttpPressedAt >= kHoldMs) {
         ttpHeld = true;
         Serial.println("ttp223 hold");

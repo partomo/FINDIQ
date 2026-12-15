@@ -26,6 +26,7 @@ from pipecat.frames.frames import (
 )
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
+from pipecat.observers.base_observer import BaseObserver
 from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.aggregators.llm_response_universal import (
     LLMContextAggregatorPair,
@@ -467,9 +468,13 @@ def assemble_voice_worker(
             context.assistant(),
         ]
     )
+    display_observer = getattr(transport, "display_observer", None)
+    observers = ([TurnTimingObserver()] if measure else []) + (
+        [display_observer] if isinstance(display_observer, BaseObserver) else []
+    )
     worker = PipelineWorker(
         pipeline,
-        observers=[TurnTimingObserver()] if measure else None,
+        observers=observers or None,
         enable_rtvi=False,
         idle_timeout_secs=None,
         params=PipelineParams(
@@ -509,9 +514,13 @@ def assemble_elevenlabs_realtime_worker(
     pipeline = Pipeline(
         pipeline_processors
     )
+    display_observer = getattr(transport, "display_observer", None)
+    observers = ([TurnTimingObserver(verbose=verbose)] if measure or verbose else [])
+    if isinstance(display_observer, BaseObserver):
+        observers.append(display_observer)
     return PipelineWorker(
         pipeline,
-        observers=[TurnTimingObserver(verbose=verbose)] if measure or verbose else None,
+        observers=observers or None,
         enable_rtvi=False,
         idle_timeout_secs=None,
         params=PipelineParams(

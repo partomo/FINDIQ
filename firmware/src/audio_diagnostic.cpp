@@ -107,6 +107,25 @@ bool isAudioMonitorActive() {
     return audioStreaming;
 }
 
+void playSerialPcm(const uint8_t* data, size_t length) {
+    constexpr size_t kMaxMonoSamples = 320;
+    if (length % 2 || length / 2 > kMaxMonoSamples) return;
+    int16_t stereo[kMaxMonoSamples * 2];
+    const size_t count = length / 2;
+    for (size_t i = 0; i < count; ++i) {
+        const int16_t sample = static_cast<int16_t>(data[2 * i] | (data[2 * i + 1] << 8));
+        stereo[2 * i] = stereo[2 * i + 1] = sample;
+    }
+    size_t written = 0;
+    i2s_write(kPlaybackPort, stereo, count * 4, &written, portMAX_DELAY);
+}
+
+void stopSerialPlayback() {
+    i2s_stop(kPlaybackPort);
+    i2s_zero_dma_buffer(kPlaybackPort);
+    i2s_start(kPlaybackPort);
+}
+
 void playAudioTestTone() {
     constexpr float kPi = 3.14159265f;
     for (size_t i = 0; i < kSamples; ++i) {

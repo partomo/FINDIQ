@@ -149,6 +149,8 @@ class TurnCoordinator:
         if start.state in (ConversationState.SPEAKING, ConversationState.PROCESSING):
             return None
         command = command_after_wake_phrase(text)
+        if command == "" and start.state == ConversationState.LISTENING:
+            command = text
         if command is None:
             if start.state == ConversationState.IDLE and not self._always_listen:
                 return None

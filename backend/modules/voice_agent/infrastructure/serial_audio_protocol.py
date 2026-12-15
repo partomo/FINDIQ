@@ -15,6 +15,14 @@ FRAME_BYTES = 512
 START_COMMAND = b"a"
 STOP_COMMAND = b"x"
 STREAM_HEADER = b"MIC1 16000"
+MAX_PLAYBACK_BYTES = 640
+
+
+def playback_packet(pcm: bytes) -> bytes:
+    """Encode one mono PCM16 packet for the board's 16 kHz speaker."""
+    if not pcm or len(pcm) % 2 or len(pcm) > MAX_PLAYBACK_BYTES:
+        raise ValueError("Playback packets must contain 2 to 640 even-numbered PCM bytes.")
+    return b"v" + len(pcm).to_bytes(2, "little") + pcm
 
 
 def open_inmp441_stream(port_name: str) -> "serial.Serial":
