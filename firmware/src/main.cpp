@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #ifndef AUDIO_MONITOR_ONLY
 #include <SPI.h>
+#include <Preferences.h>
 #include <TFT_eSPI.h>
 #include <XPT2046_Touchscreen.h>
 #endif
@@ -11,6 +12,7 @@
 #include "network_audio.h"
 #include "network_setup.h"
 #include "robot_display.h"
+#include "touch_calibration.h"
 #endif
 
 namespace {
@@ -42,10 +44,41 @@ FaceState networkFace = FaceState::Idle;
 bool bitmapActive = false;
 uint32_t bitmapShownAt = 0;
 uint32_t bitmapDuration = 0;
+bool microphoneEnabled = true;
+FaceState requestedFace = FaceState::Idle;
 
 void drawDiagnostic();
 
+void setFace(FaceState state) {
+    requestedFace = state;
+    if (!microphoneEnabled && (state == FaceState::Idle || state == FaceState::Listening))
+        robotDisplay.setState(FaceState::MicrophoneOff);
+    else robotDisplay.setState(state);
+}
+
+void toggleMicrophone() {
+    const bool next = !microphoneEnabled;
+    Preferences prefs;
+    if (!prefs.begin("findiq-mic", false)) { setFace(FaceState::Error); return; }
+    if (!setMicrophoneCaptureEnabled(next)) {
+        prefs.end();
+        setFace(FaceState::Error);
+        return;
+    }
+    if (prefs.putBool("enabled", next) != 1) {
+        setMicrophoneCaptureEnabled(microphoneEnabled);
+        prefs.end();
+        setFace(FaceState::Error);
+        return;
+    }
+    prefs.end();
+    microphoneEnabled = next;
+    robotDisplay.setMicrophoneControl(microphoneEnabled, touchCalibrated());
+    setFace(requestedFace);
+}
+
 void showNetworkSetup() {
+    if (touchCalibrationActive()) return;
     bitmapActive = false;
     robotDisplay.suspend();
     openNetworkSetup();
@@ -54,31 +87,31 @@ void showNetworkSetup() {
 
 void hideNetworkSetup() {
     closeNetworkSetup();
-    robotDisplay.setState(FaceState::Idle);
+    setFace(FaceState::Idle);
 }
 #endif
 
 void handleSerialCommand(char command) {
 #ifndef AUDIO_MONITOR_ONLY
     // Keep the setup page visible while host state updates continue.
-    if (networkSetupVisible() && (command == 'i' || command == 'l' || command == 'p' ||
+    if ((networkSetupVisible() || touchCalibrationActive()) && (command == 'i' || command == 'l' || command == 'p' ||
         command == 's' || command == 'm' || command == 'e' || command == 'b' || command == 'd')) return;
 #endif
     switch (command) {
 #ifndef AUDIO_MONITOR_ONLY
-        case 'i': robotDisplay.setState(FaceState::Idle); errorShown = sleepPending = false; break;
-        case 'l': robotDisplay.setState(FaceState::Listening); errorShown = sleepPending = false; break;
-        case 'p': robotDisplay.setState(FaceState::Processing); errorShown = sleepPending = false; break;
-        case 's': robotDisplay.setState(FaceState::Speaking); errorShown = sleepPending = false; break;
-        case 'm': robotDisplay.setState(FaceState::MicrophoneOff); errorShown = sleepPending = false; break;
+        case 'i': setFace(FaceState::Idle); errorShown = sleepPending = false; break;
+        case 'l': setFace(FaceState::Listening); errorShown = sleepPending = false; break;
+        case 'p': setFace(FaceState::Processing); errorShown = sleepPending = false; break;
+        case 's': setFace(FaceState::Speaking); errorShown = sleepPending = false; break;
+        case 'm': setFace(FaceState::MicrophoneOff); errorShown = sleepPending = false; break;
         case 'e':
-            robotDisplay.setState(FaceState::Error);
+            setFace(FaceState::Error);
             errorShown = true;
             errorShownAt = millis();
             break;
         case 'h':
-            if (!hostActive && !networkSetupVisible()) {
-                robotDisplay.setState(FaceState::Idle);
+            if (!hostActive && !networkSetupVisible() && !touchCalibrationActive()) {
+                setFace(FaceState::Idle);
                 errorShown = sleepPending = false;
             }
             hostActive = true;
@@ -87,11 +120,18 @@ void handleSerialCommand(char command) {
         case 'q':
             hostActive = false;
             if (errorShown && millis() - errorShownAt < 3000) sleepPending = true;
-            else if (!networkSetupVisible()) robotDisplay.setState(FaceState::Sleeping);
+            else if (!networkSetupVisible() && !touchCalibrationActive()) setFace(FaceState::Sleeping);
             break;
         case 'w':
             if (networkSetupVisible()) hideNetworkSetup();
             else showNetworkSetup();
+            break;
+        case 'c':
+            if (!networkSetupVisible()) {
+                bitmapActive = false;
+                robotDisplay.suspend();
+                startTouchCalibration(display);
+            }
             break;
         case '?':
             if (!isAudioMonitorActive()) Serial.printf("Face state: %s\n", robotDisplay.stateLabel());
@@ -179,6 +219,7 @@ void drawDiagnostic() {
 void pollTouch(uint32_t now) {
     static uint32_t lastSampleAt = 0;
     static uint16_t lastX = 0, lastY = 0;
+    static bool suppressTouch = false;
     const bool reading = touchscreen.touched();
     if (reading != lastTouch) {
         lastTouch = reading;
@@ -190,15 +231,42 @@ void pollTouch(uint32_t now) {
             const TS_Point point = touchscreen.getPoint();
             lastX = constrain(point.x, 0, 4095);
             lastY = constrain(point.y, 0, 4095);
+            if (touchCalibrationActive()) {
+                suppressTouch = true;
+                captureTouchCalibration(lastX, lastY);
+                if (!touchCalibrationActive()) {
+                    robotDisplay.setMicrophoneControl(microphoneEnabled, touchCalibrated());
+                    setFace(requestedFace);
+                }
+                return;
+            }
+            int x, y;
+            mapTouch(lastX, lastY, x, y);
+            if (x >= 40 && x < 200 && y >= 292) {
+                suppressTouch = true;
+                if (touchCalibrated()) toggleMicrophone();
+                else {
+                    robotDisplay.suspend();
+                    startTouchCalibration(display);
+                }
+                return;
+            }
+            if (!microphoneEnabled) {
+                suppressTouch = true;
+                setFace(FaceState::Idle);
+                return;
+            }
             if (!networkSetupVisible()) robotDisplay.blink();
         }
+        if (suppressTouch) { suppressTouch = false; return; }
         if (isFramedStream() && isAudioMonitorActive()) {
             sendTouchSample(stableTouch, lastX, lastY);
             lastSampleAt = now;
-        } else {
+        } else if (!isAudioMonitorActive()) {
             Serial.printf("touch %s\n", stableTouch ? "pressed" : "released");
         }
     }
+    if (suppressTouch) return;
     if (stableTouch && now - lastSampleAt >= 50) {
         const TS_Point point = touchscreen.getPoint();
         lastX = constrain(point.x, 0, 4095);
@@ -239,12 +307,29 @@ void setup() {
     touchscreen.begin(SPI);
     drawDiagnostic();
     robotDisplay.begin(display);
+    loadTouchCalibration();
     beginNetworkSetup(display);
     if (networkSetupVisible()) robotDisplay.suspend();
 #endif
-    if (!startAudioDiagnostic()) {
-        Serial.println("Audio diagnostic initialization failed");
+#ifndef AUDIO_MONITOR_ONLY
+    Preferences micPreferences;
+    if (micPreferences.begin("findiq-mic", true)) {
+        microphoneEnabled = micPreferences.getBool("enabled", true);
+        micPreferences.end();
     }
+#endif
+    const bool audioReady = startAudioDiagnostic(
+#ifndef AUDIO_MONITOR_ONLY
+        microphoneEnabled
+#else
+        true
+#endif
+    );
+    if (!audioReady) Serial.println("Audio diagnostic initialization failed");
+#ifndef AUDIO_MONITOR_ONLY
+    robotDisplay.setMicrophoneControl(microphoneEnabled, touchCalibrated());
+    if (!networkSetupVisible()) setFace(audioReady ? FaceState::Idle : FaceState::Error);
+#endif
 #ifdef AUDIO_MONITOR_ONLY
     Serial.println("INMP441 audio monitor ready");
 #else
@@ -261,49 +346,49 @@ void loop() {
     if (hostActive && now - lastHeartbeat > 5000) {
         hostActive = false;
         if (isAudioMonitorActive()) stopAudioMonitor();
-        if (!networkSetupVisible()) robotDisplay.setState(FaceState::Sleeping);
+        if (!networkSetupVisible() && !touchCalibrationActive()) setFace(FaceState::Sleeping);
         errorShown = sleepPending = false;
     }
-    if (sleepPending && now - errorShownAt >= 3000 && !networkSetupVisible()) {
-        robotDisplay.setState(FaceState::Sleeping);
+    if (sleepPending && now - errorShownAt >= 3000 && !networkSetupVisible() && !touchCalibrationActive()) {
+        setFace(FaceState::Sleeping);
         sleepPending = errorShown = false;
     }
-    if (!networkSetupVisible() && (!isAudioMonitorActive() || isFramedStream())) pollTouch(now);
+    if (!networkSetupVisible()) pollTouch(now);
     pollTtp223(now);
     const bool setupWasVisible = networkSetupVisible();
     pollNetworkSetup();
-    if (setupWasVisible && !networkSetupVisible()) robotDisplay.setState(FaceState::Idle);
-    pollNetworkAudio(isAudioMonitorActive() || networkSetupVisible());
+    if (setupWasVisible && !networkSetupVisible()) setFace(FaceState::Idle);
+    pollNetworkAudio(isAudioMonitorActive() || networkSetupVisible() || touchCalibrationActive());
     if (const char* state = takeNetworkFaceState()) {
-        if (!isAudioMonitorActive() && !networkSetupVisible()) {
+        if (!isAudioMonitorActive() && !networkSetupVisible() && !touchCalibrationActive()) {
             if (!strcmp(state, "idle")) networkFace = FaceState::Idle;
             else if (!strcmp(state, "listening")) networkFace = FaceState::Listening;
             else if (!strcmp(state, "processing")) networkFace = FaceState::Processing;
             else if (!strcmp(state, "speaking")) networkFace = FaceState::Speaking;
             else if (!strcmp(state, "error")) networkFace = FaceState::Error;
             else if (!strcmp(state, "sleeping")) networkFace = FaceState::Sleeping;
-            if (!bitmapActive) robotDisplay.setState(networkFace);
+            if (!bitmapActive) setFace(networkFace);
         }
     }
     const uint8_t* bitmap = nullptr;
     uint32_t timeout = 0;
     if (takeNetworkBitmap(bitmap, timeout)) {
-        if (bitmap && !isAudioMonitorActive() && !networkSetupVisible()) {
+        if (bitmap && !isAudioMonitorActive() && !networkSetupVisible() && !touchCalibrationActive()) {
             bitmapActive = true;
             bitmapShownAt = now;
             bitmapDuration = timeout;
             robotDisplay.showBitmap(bitmap);
         } else if (bitmapActive) {
             bitmapActive = false;
-            if (!networkSetupVisible()) robotDisplay.setState(isAudioMonitorActive() ? FaceState::Idle : networkFace);
+            if (!networkSetupVisible() && !touchCalibrationActive()) setFace(isAudioMonitorActive() ? FaceState::Idle : networkFace);
         }
     }
     if (bitmapActive && bitmapDuration && now - bitmapShownAt >= bitmapDuration) {
         bitmapActive = false;
-        robotDisplay.setState(networkFace);
+        setFace(networkFace);
     }
     robotDisplay.update(now);
-    if (stableTtp && !ttpHeld && now - ttpPressedAt >= kHoldMs) {
+    if (!touchCalibrationActive() && stableTtp && !ttpHeld && now - ttpPressedAt >= kHoldMs) {
         ttpHeld = true;
         if (networkSetupVisible()) hideNetworkSetup();
         else showNetworkSetup();
