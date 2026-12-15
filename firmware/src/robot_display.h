@@ -14,6 +14,7 @@ enum class FaceState {
     Speaking,
     MicrophoneOff,
     Error,
+    Sleeping,
 };
 
 class RobotDisplay {
@@ -24,6 +25,7 @@ public:
     void blink();
     void update(uint32_t now);
     void suspend();
+    const char* stateLabel() const;
 
 private:
     void resume();

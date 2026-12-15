@@ -16,6 +16,7 @@ const char* labelFor(FaceState state) {
         case FaceState::Speaking: return "SPEAKING";
         case FaceState::MicrophoneOff: return "MICROPHONE OFF";
         case FaceState::Error: return "ERROR";
+        case FaceState::Sleeping: return "SLEEPING";
     }
     return "UNKNOWN";
 }
@@ -29,6 +30,7 @@ EmotionManager::Emotion emotionFor(FaceState state) {
         case FaceState::Speaking: return EmotionManager::NORMAL;
         case FaceState::MicrophoneOff: return EmotionManager::SLEEPY;
         case FaceState::Error: return EmotionManager::ERROR;
+        case FaceState::Sleeping: return EmotionManager::SLEEP;
     }
     return EmotionManager::NORMAL;
 }
@@ -70,6 +72,10 @@ void RobotDisplay::setState(FaceState state) {
         lastMouthFrame_ = -1;
     }
     emotion_.setEmotion(emotionFor(state));
+}
+
+const char* RobotDisplay::stateLabel() const {
+    return labelFor(state_);
 }
 
 void RobotDisplay::setGaze(float x, float y) {
@@ -137,6 +143,7 @@ void RobotDisplay::drawMouth(uint32_t now) {
         }
         case FaceState::MicrophoneOff: width = 24; smile = 0; break;
         case FaceState::Error: width = 28; smile = -7; open = 8; break;
+        case FaceState::Sleeping: width = 24; smile = 0; break;
     }
     if (open > 3) {
         m.fillSmoothRoundRect(56 - width / 2, 21 - open / 2, width, open,

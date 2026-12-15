@@ -63,12 +63,18 @@ class SerialAudioInputTransport(BaseInputTransport):
         self._reader_task = self.create_task(self._read_audio())
 
     async def _read_audio(self) -> None:
+        next_heartbeat = 0.0
         while not self._stopping and self._serial_port is not None:
+            now = asyncio.get_running_loop().time()
+            if now >= next_heartbeat:
+                await self.write_host_data(b"h")
+                next_heartbeat = now + 1.0
             try:
                 pcm = await asyncio.to_thread(self._serial_port.read, FRAME_BYTES)
             except OSError as error:
                 if not self._stopping:
                     logger.error("INMP441 serial input failed on {}: {}", self._port_name, error)
+                    await self.write_host_data(b"e")
                 break
             if self._stopping:
                 break
@@ -80,7 +86,7 @@ class SerialAudioInputTransport(BaseInputTransport):
         async with self._write_lock:
             if self._serial_port is not None and self._serial_port.is_open:
                 try:
-                    self._serial_port.write(STOP_COMMAND)
+                    self._serial_port.write(b"q" + STOP_COMMAND)
                     self._serial_port.flush()
                 except OSError:
                     pass
@@ -165,6 +171,9 @@ class SerialAudioTransport(BaseTransport):
         from backend.modules.voice_agent.infrastructure.serial_face import SerialFaceObserver
 
         self.display_observer = SerialFaceObserver(self._input.write_host_data, coordinator, realtime=realtime)
+
+    async def show_error(self) -> None:
+        await self._input.write_host_data(b"e")
 
     def input(self) -> SerialAudioInputTransport:
         return self._input

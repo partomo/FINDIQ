@@ -2,10 +2,10 @@
 
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from pipecat.frames.frames import (
-    BotStartedSpeakingFrame, BotStoppedSpeakingFrame, OutputAudioRawFrame, ProposedUserStartedSpeakingFrame,
+    BotStartedSpeakingFrame, BotStoppedSpeakingFrame, ErrorFrame, OutputAudioRawFrame, ProposedUserStartedSpeakingFrame,
     ProposedUserStoppedSpeakingFrame, UserStartedSpeakingFrame, UserStoppedSpeakingFrame,
 )
 from pipecat.processors.frame_processor import FrameDirection
@@ -17,6 +17,19 @@ from backend.modules.voice_agent.infrastructure.serial_voice_transport import Se
 
 
 class SerialFaceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_upstream_error_overrides_activity_until_recovery(self):
+        send = AsyncMock(return_value=True)
+        observer = SerialFaceObserver(send, TurnCoordinator(), realtime=True)
+        clock = SimpleNamespace(monotonic=lambda: 10.0)
+        with patch("backend.modules.voice_agent.infrastructure.serial_face.time", clock):
+            await observer.on_push_frame(SimpleNamespace(frame=ErrorFrame("Service failed"), direction=FrameDirection.UPSTREAM))
+            await observer.on_push_frame(SimpleNamespace(frame=UserStartedSpeakingFrame(), direction=FrameDirection.DOWNSTREAM))
+            self.assertEqual(send.await_args_list[0].args, (b"e",))
+            self.assertEqual(send.await_count, 1)
+            clock.monotonic = lambda: 14.0
+            await observer.on_push_frame(SimpleNamespace(frame=UserStartedSpeakingFrame(), direction=FrameDirection.DOWNSTREAM))
+            self.assertEqual(send.await_args.args, (b"l",))
+
     async def test_realtime_activity_updates_face_once_per_change(self):
         sent = []
 

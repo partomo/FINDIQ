@@ -389,6 +389,11 @@ async def run_voice(args: argparse.Namespace) -> None:
         transport.configure_display(coordinator, realtime=args.voice_mode == "elevenlabs-realtime")
     worker = build_worker(transport, coordinator)
 
+    if args.serial_input:
+        @worker.event_handler("on_pipeline_error")
+        async def on_pipeline_error(_worker, _frame):
+            await transport.show_error()
+
     @worker.event_handler("on_pipeline_started")
     async def on_pipeline_started(_worker, _frame):
         audio_source = f"INMP441 on {args.serial_input}" if args.serial_input else "the laptop microphone"
@@ -458,6 +463,10 @@ def main() -> int:
     except KeyboardInterrupt:
         return 130
     except Exception as error:
+        if args.serial_input:
+            from backend.modules.voice_agent.infrastructure.serial_audio_protocol import report_serial_startup_error
+
+            report_serial_startup_error(args.serial_input)
         if args.verbose:
             raise
         print(f"Fındıq: {error}", file=sys.stderr)

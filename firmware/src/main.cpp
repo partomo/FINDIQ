@@ -30,6 +30,11 @@ uint32_t ttpChangedAt = 0;
 uint32_t ttpPressedAt = 0;
 bool ttpHeld = false;
 RobotDisplay robotDisplay;
+bool hostActive = false;
+uint32_t lastHeartbeat = 0;
+bool errorShown = false;
+uint32_t errorShownAt = 0;
+bool sleepPending = false;
 
 void drawDiagnostic();
 #endif
@@ -37,12 +42,32 @@ void drawDiagnostic();
 void handleSerialCommand(char command) {
     switch (command) {
 #ifndef AUDIO_MONITOR_ONLY
-        case 'i': robotDisplay.setState(FaceState::Idle); break;
-        case 'l': robotDisplay.setState(FaceState::Listening); break;
-        case 'p': robotDisplay.setState(FaceState::Processing); break;
-        case 's': robotDisplay.setState(FaceState::Speaking); break;
-        case 'm': robotDisplay.setState(FaceState::MicrophoneOff); break;
-        case 'e': robotDisplay.setState(FaceState::Error); break;
+        case 'i': robotDisplay.setState(FaceState::Idle); errorShown = sleepPending = false; break;
+        case 'l': robotDisplay.setState(FaceState::Listening); errorShown = sleepPending = false; break;
+        case 'p': robotDisplay.setState(FaceState::Processing); errorShown = sleepPending = false; break;
+        case 's': robotDisplay.setState(FaceState::Speaking); errorShown = sleepPending = false; break;
+        case 'm': robotDisplay.setState(FaceState::MicrophoneOff); errorShown = sleepPending = false; break;
+        case 'e':
+            robotDisplay.setState(FaceState::Error);
+            errorShown = true;
+            errorShownAt = millis();
+            break;
+        case 'h':
+            if (!hostActive) {
+                robotDisplay.setState(FaceState::Idle);
+                errorShown = sleepPending = false;
+            }
+            hostActive = true;
+            lastHeartbeat = millis();
+            break;
+        case 'q':
+            hostActive = false;
+            if (errorShown && millis() - errorShownAt < 3000) sleepPending = true;
+            else robotDisplay.setState(FaceState::Sleeping);
+            break;
+        case '?':
+            if (!isAudioMonitorActive()) Serial.printf("Face state: %s\n", robotDisplay.stateLabel());
+            break;
         case 'b': robotDisplay.blink(); break;
 #endif
         case 't': playAudioTestTone(); break;
@@ -172,11 +197,21 @@ void setup() {
 }
 
 void loop() {
+    pollHostSerial();
 #ifndef AUDIO_MONITOR_ONLY
     const uint32_t now = millis();
 #endif
-    pollHostSerial();
 #ifndef AUDIO_MONITOR_ONLY
+    if (hostActive && now - lastHeartbeat > 5000) {
+        hostActive = false;
+        if (isAudioMonitorActive()) stopAudioMonitor();
+        robotDisplay.setState(FaceState::Sleeping);
+        errorShown = sleepPending = false;
+    }
+    if (sleepPending && now - errorShownAt >= 3000) {
+        robotDisplay.setState(FaceState::Sleeping);
+        sleepPending = errorShown = false;
+    }
     if (!isAudioMonitorActive()) {
         pollTouch(now);
         pollTtp223(now);

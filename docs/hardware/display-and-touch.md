@@ -63,6 +63,8 @@ The firmware uses the Robot Face Engine eyes and adapts the mouth shapes from [E
 
 When checking host compatibility, test the reference 128 × 64 monochrome bitmap on the TFT. Answer text rendering, including Persian and right-to-left layout, remains future work. Full-resolution color images require a separate protocol decision. [Saba display protocol](https://github.com/mthri/saba-ai/blob/23ad89e712f3c533008fea263471289db25e5c61/PROTOCOL.md#3-display-subsystem--full-screen-text-mode)
 
+During a USB voice session, a host error displays `ERROR` for at least three seconds. Closing the host sends the board to `SLEEPING`. If the host disappears, the board sleeps after five seconds without a heartbeat. Starting a new session wakes the face. The `?` serial command reports the face state when microphone streaming is stopped.
+
 ## TTP223 touch sensor
 
 ```mermaid

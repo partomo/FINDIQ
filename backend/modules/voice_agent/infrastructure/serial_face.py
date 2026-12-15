@@ -32,13 +32,19 @@ class SerialFaceObserver(BaseObserver):
         self._last: str | None = None
         self._activity: str | None = None
         self._deadline = 0.0
+        self._error_until = 0.0
         self._user_speaking = False
         self._next_check = 0.0
 
     async def on_push_frame(self, data: FramePushed) -> None:
+        frame = data.frame
+        if isinstance(frame, ErrorFrame):
+            self._error_until = time.monotonic() + 3.0
+            if self._last != "error" and await self._send(STATE_COMMANDS["error"]):
+                self._last = "error"
+            return
         if data.direction != FrameDirection.DOWNSTREAM:
             return
-        frame = data.frame
         now = time.monotonic()
         event = True
         if isinstance(frame, (VADUserStartedSpeakingFrame, UserStartedSpeakingFrame, ProposedUserStartedSpeakingFrame)):
@@ -54,8 +60,6 @@ class SerialFaceObserver(BaseObserver):
         elif isinstance(frame, BotStoppedSpeakingFrame):
             self._activity = "listening"
             self._deadline = 0.0 if self._user_speaking else now + 30.0
-        elif isinstance(frame, ErrorFrame):
-            self._activity, self._deadline = "error", now + 3.0
         else:
             event = False
         if not event and now < self._next_check:
@@ -70,5 +74,7 @@ class SerialFaceObserver(BaseObserver):
             # The coordinator owns the follow-up window after playback.
             if self._activity == "listening" and not self._user_speaking:
                 state = self._coordinator.state.value
+        if now < self._error_until:
+            state = "error"
         if state != self._last and await self._send(STATE_COMMANDS[state]):
             self._last = state
