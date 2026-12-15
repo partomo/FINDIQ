@@ -1,5 +1,7 @@
 # Fındıq Architecture
 
+The host recreates the Realtime worker and its session credential after a reported WebSocket closure. Consecutive retries use bounded exponential delays and stop after three attempts. A session lasting at least 60 seconds resets the retry count. Each reconnect starts a new conversation session.
+
 ## Product Boundary
 
 Fındıq is a local-first voice assistant with a laptop prototype and a planned ESP32-S3 robot. The laptop can run speech recognition, language-model inference, and speech synthesis locally, with explicit cloud options for language-model inference and speech synthesis. The board captures and plays audio, displays expressions, and reports touch input. Saba AI is a behavioral and feature reference. Its hardware choices and implementation are not assumed to be Fındıq's implementation.

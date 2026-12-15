@@ -110,6 +110,8 @@ The `gemini-elevenlabs` profile selects local STT, Gemini as the LLM, and Eleven
 
 ### Run with ElevenLabs Realtime
 
+If the Realtime WebSocket closes, the host stops the affected worker and retries with a fresh session after 2, 4, and 8 seconds. After three consecutive failed reconnects it exits with an error. A session that runs for at least 60 seconds resets the retry count. Reconnecting starts a new conversation session.
+
 The `elevenlabs-realtime` profile uses ElevenLabs Realtime v1 Max for speech recognition, turn-taking, response generation, speech synthesis, and tool calls. Max is selected so the agent can access the local personal-memory application. It does not use Ollama, Gemini, the local STT/TTS pipeline, the local wake-phrase gate, or host-local date/time answers. Spoken replies default to one brief sentence. The finite response budget is 1024 tokens, the minimum accepted by Realtime v1 Max. The host applies WebRTC acoustic echo cancellation to the live microphone stream using the audio sent to the laptop speaker as its reference. Realtime uses eager turn detection and is configured to interrupt active replies when the user speaks. Echo cancellation quality depends on the speaker volume, room acoustics, and USB audio timing; use headphones or lower speaker volume if residual echo triggers a false interruption. The SQLite memory remains on the laptop; only the reply to a requested memory operation is returned to ElevenLabs for spoken output. This mode is currently laptop-only.
 
 ```powershell
