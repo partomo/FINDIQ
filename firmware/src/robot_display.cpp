@@ -36,7 +36,7 @@ EmotionManager::Emotion emotionFor(FaceState state) {
 
 void RobotDisplay::begin(TFT_eSPI& screen) {
     screen_ = &screen;
-    screen_->setRotation(0);
+    screen_->setRotation(kDisplayRotation);
     screen_->fillScreen(Cfg::BG_COLOR);
 
     left_ = new TFT_eSprite(screen_);

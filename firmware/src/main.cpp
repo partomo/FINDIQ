@@ -57,7 +57,7 @@ void handleSerialCommand(char command) {
 #ifndef AUDIO_MONITOR_ONLY
 void drawDiagnostic() {
     display.fillScreen(TFT_BLACK);
-    display.setRotation(0);
+    display.setRotation(kDisplayRotation);
     const uint16_t colors[] = {TFT_RED, TFT_GREEN, TFT_BLUE};
     for (int i = 0; i < 3; ++i) {
         display.fillRect(i * 80, 0, 80, 20, colors[i]);

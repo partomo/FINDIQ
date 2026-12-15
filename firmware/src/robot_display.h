@@ -5,6 +5,8 @@
 #include "face_engine/BlinkSystem.h"
 #include "face_engine/EmotionManager.h"
 
+constexpr uint8_t kDisplayRotation = 2;
+
 enum class FaceState {
     Idle,
     Listening,
