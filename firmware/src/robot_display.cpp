@@ -16,6 +16,7 @@ const char* labelFor(FaceState state) {
         case FaceState::Speaking: return "SPEAKING";
         case FaceState::MicrophoneOff: return "MICROPHONE OFF";
         case FaceState::Error: return "ERROR";
+        case FaceState::Disconnected: return "HOST OFFLINE";
         case FaceState::Sleeping: return "SLEEPING";
     }
     return "UNKNOWN";
@@ -30,6 +31,7 @@ EmotionManager::Emotion emotionFor(FaceState state) {
         case FaceState::Speaking: return EmotionManager::NORMAL;
         case FaceState::MicrophoneOff: return EmotionManager::SLEEPY;
         case FaceState::Error: return EmotionManager::ERROR;
+        case FaceState::Disconnected: return EmotionManager::ERROR;
         case FaceState::Sleeping: return EmotionManager::SLEEP;
     }
     return EmotionManager::NORMAL;
@@ -130,6 +132,9 @@ void RobotDisplay::drawStateLabel() {
     screen_->setTextSize(2);
     screen_->setTextColor(Cfg::EYE_COLOR, Cfg::BG_COLOR);
     screen_->setTextDatum(MC_DATUM);
+    screen_->setTextSize(1);
+    screen_->drawString(touchCalibrated_ ? "TAP STATE TO START" : "CALIBRATE TOUCH FIRST", 120, 249);
+    screen_->setTextSize(2);
     screen_->drawString(labelFor(state_), 120, 269);
     screen_->fillRoundRect(40, 292, 160, 25, 5, microphoneEnabled_ ? TFT_DARKGREEN : TFT_MAROON);
     screen_->setTextSize(1);
@@ -168,6 +173,7 @@ void RobotDisplay::drawMouth(uint32_t now) {
         }
         case FaceState::MicrophoneOff: width = 24; smile = 0; break;
         case FaceState::Error: width = 28; smile = -7; open = 8; break;
+        case FaceState::Disconnected: width = 28; smile = -7; open = 8; break;
         case FaceState::Sleeping: width = 24; smile = 0; break;
     }
     if (open > 3) {

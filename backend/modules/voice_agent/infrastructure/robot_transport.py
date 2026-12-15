@@ -7,7 +7,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from pipecat.frames.frames import (
     CancelFrame, Frame, InputAudioRawFrame, InputTransportMessageFrame, InterruptionFrame,
     LLMFullResponseEndFrame, LLMFullResponseStartFrame, OutputAudioRawFrame,
-    OutputTransportMessageFrame, TTSSpeakFrame, TTSStoppedFrame,
+    OutputTransportMessageFrame, TTSStoppedFrame,
 )
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
@@ -15,8 +15,9 @@ from pipecat.serializers.base_serializer import FrameSerializer
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
 
-from backend.modules.voice_agent.application.turns import Acknowledge, CancelTurn, TurnCoordinator
+from backend.modules.voice_agent.application.turns import TurnCoordinator
 from backend.modules.voice_agent.infrastructure.face_state import FaceStateObserver
+from backend.modules.voice_agent.infrastructure.interaction_controls import RobotControls
 
 
 WIRE_RATE = 16_000
@@ -98,27 +99,6 @@ class RobotSerializer(FrameSerializer):
         if isinstance(frame, OutputTransportMessageFrame) and frame.message == "audio.eos":
             return self.request("audio.eos")
         return None
-
-
-class RobotControls(FrameProcessor):
-    def __init__(self, coordinator: TurnCoordinator):
-        super().__init__()
-        self.coordinator = coordinator
-
-    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
-        await super().process_frame(frame, direction)
-        if isinstance(frame, InputTransportMessageFrame):
-            message = frame.message
-            data = message["data"]
-            if (direction == FrameDirection.DOWNSTREAM and message["topic"] == "sensor.trigger"
-                    and data.get("sensor") == "touch" and data.get("type") == "tap"):
-                decision = self.coordinator.tap()
-                if isinstance(decision, CancelTurn):
-                    await self.broadcast_interruption()
-                elif isinstance(decision, Acknowledge):
-                    await self.push_frame(TTSSpeakFrame(decision.text, append_to_context=False))
-            return
-        await self.push_frame(frame, direction)
 
 
 class RobotPlayback(FrameProcessor):

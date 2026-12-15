@@ -7,8 +7,9 @@ from typing import TYPE_CHECKING
 
 from loguru import logger
 from pipecat.frames.frames import (
-    CancelFrame, EndFrame, InputAudioRawFrame, InterruptionFrame, OutputAudioRawFrame, StartFrame,
+    CancelFrame, EndFrame, InputAudioRawFrame, InputTransportMessageFrame, InterruptionFrame, OutputAudioRawFrame, StartFrame,
 )
+from pipecat.pipeline.pipeline import Pipeline
 from pipecat.processors.frame_processor import FrameProcessor
 from pipecat.transports.base_input import BaseInputTransport
 from pipecat.transports.base_output import BaseOutputTransport
@@ -23,7 +24,8 @@ from backend.modules.voice_agent.infrastructure.serial_audio_protocol import (
     playback_packet,
 )
 
-from backend.modules.voice_agent.infrastructure.serial_touch_protocol import StreamDecoder, TouchSample
+from backend.modules.voice_agent.infrastructure.serial_touch_protocol import StartTap, StreamDecoder, TouchSample
+from backend.modules.voice_agent.infrastructure.interaction_controls import RobotControls
 from backend.modules.voice_agent.infrastructure.touch_gestures import TouchGestures
 from backend.modules.voice_agent.infrastructure.touch_sound import TouchSoundPlayer
 
@@ -43,6 +45,7 @@ class SerialAudioInputTransport(BaseInputTransport):
         self._serial_port: serial.Serial | None = None
         self._reader_task: asyncio.Task[None] | None = None
         self._stopping = False
+        self.start_controls_enabled = False
         self._write_lock = asyncio.Lock()
 
     async def write_host_data(self, data: bytes) -> bool:
@@ -86,7 +89,13 @@ class SerialAudioInputTransport(BaseInputTransport):
                 break
             now = asyncio.get_running_loop().time()
             for packet in self._decoder.feed(data):
-                if isinstance(packet, TouchSample):
+                if isinstance(packet, StartTap):
+                    if self.start_controls_enabled:
+                        await self.push_frame(InputTransportMessageFrame({
+                            "topic": "sensor.trigger",
+                            "data": {"sensor": "touch", "type": "tap", "source": packet.source},
+                        }))
+                elif isinstance(packet, TouchSample):
                     for reaction in self._gestures.update(packet, now):
                         self._touch_player.play(reaction)
                 else:
@@ -172,6 +181,7 @@ class SerialAudioTransport(BaseTransport):
     ) -> None:
         super().__init__(name="ESP32 INMP441 serial audio")
         self._input = SerialAudioInputTransport(port_name, output_device_index)
+        self._controls = None
         self.display_observer = None
         self._output = SerialSpeakerOutput(self._input) if robot_speaker else LocalAudioTransport(
             LocalAudioTransportParams(
@@ -185,12 +195,15 @@ class SerialAudioTransport(BaseTransport):
         from backend.modules.voice_agent.infrastructure.serial_face import SerialFaceObserver
 
         self.display_observer = SerialFaceObserver(self._input.write_host_data, coordinator, realtime=realtime)
+        if not realtime:
+            self._input.start_controls_enabled = True
+            self._controls = Pipeline([self._input, RobotControls(coordinator)])
 
     async def show_error(self) -> None:
         await self._input.write_host_data(b"e")
 
-    def input(self) -> SerialAudioInputTransport:
-        return self._input
+    def input(self):
+        return self._controls if self._controls is not None else self._input
 
     def output(self) -> FrameProcessor:
         return self._output

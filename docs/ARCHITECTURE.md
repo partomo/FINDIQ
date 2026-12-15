@@ -16,6 +16,8 @@ The coordinator tracks idle, listening, processing, and speaking. It uses speech
 
 ## Planned Device Runtime
 
+The screen state label and a TTP223 tap send the same start action to the host. USB and LAN adapters feed the shared interaction handler. A tap during a response cancels playback and reopens listening. The device handles muted and disconnected feedback locally.
+
 The device owns microphone mute. It persists the setting in NVS and stops the I2S input driver while muted. A three-point touchscreen calibration maps raw coordinates to the microphone control. Playback already underway continues on the laptop.
 
 The host sends RDP `display.state` events for LAN face updates. A shared voice activity observer translates state changes for USB and LAN adapters. Recoverable robot service errors can play a short cue through the selected laptop output.

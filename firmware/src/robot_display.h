@@ -14,6 +14,7 @@ enum class FaceState {
     Speaking,
     MicrophoneOff,
     Error,
+    Disconnected,
     Sleeping,
 };
 

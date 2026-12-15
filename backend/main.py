@@ -386,7 +386,7 @@ async def run_voice(args: argparse.Namespace) -> None:
                 output_device_index=args.output_device,
             )
         )
-    coordinator = TurnCoordinator(always_listen=args.always_listen)
+    coordinator = TurnCoordinator(always_listen=args.always_listen, robot=bool(args.serial_input))
     if args.serial_input:
         transport.configure_display(coordinator, realtime=args.voice_mode == "elevenlabs-realtime")
     worker = build_worker(transport, coordinator)

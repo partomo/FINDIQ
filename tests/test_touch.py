@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from backend.modules.voice_agent.infrastructure.serial_touch_protocol import StreamDecoder, TouchSample
+from backend.modules.voice_agent.infrastructure.serial_touch_protocol import StartTap, StreamDecoder, TouchSample
 from backend.modules.voice_agent.infrastructure.touch_gestures import TouchGestures, TouchReaction
 from backend.modules.voice_agent.infrastructure.touch_sound import ElevenLabsTouchSounds, MODEL, PROMPTS, SoundPrompt
 
@@ -26,6 +26,13 @@ class TouchTests(unittest.TestCase):
     def test_invalid_packet_is_rejected(self):
         with self.assertRaises(ValueError):
             StreamDecoder().feed(b"M\x03\x00abc")
+
+    def test_start_controls_are_decoded_across_serial_reads(self):
+        decoder = StreamDecoder()
+        self.assertEqual(decoder.feed(b"K\x01"), [])
+        self.assertEqual(decoder.feed(b"\x00\x01K\x01\x00\x02"), [StartTap("screen"), StartTap("ttp223")])
+        with self.assertRaises(ValueError):
+            decoder.feed(b"K\x01\x00\x03")
 
     def test_two_taps_react_once(self):
         gestures = TouchGestures()
