@@ -1,6 +1,7 @@
 #include "audio_diagnostic.h"
 
 #include <Arduino.h>
+#include <driver/gpio.h>
 #include <driver/i2s.h>
 
 namespace {
@@ -11,9 +12,57 @@ constexpr size_t kSamples = 256;
 constexpr uint32_t kReportIntervalMs = 250;
 int32_t microphoneSamples[kSamples];
 int16_t capturePcm[kSamples];
-int16_t playbackPcm[kSamples];
+int16_t playbackPcm[kSamples * 2];
 bool audioStreaming = false;
+uint32_t tonePosition = 0;
+bool toneActive = false;
+bool checkSignals = false;
+uint32_t signalChanges[3] = {};
+const gpio_num_t speakerPins[] = {GPIO_NUM_14, GPIO_NUM_17, GPIO_NUM_18};
 uint32_t lastReport = 0;
+
+void sampleSpeakerSignals() {
+    for (size_t pin = 0; pin < 3; ++pin) {
+        int previous = gpio_get_level(speakerPins[pin]);
+        for (int sample = 0; sample < 2048; ++sample) {
+            const int level = gpio_get_level(speakerPins[pin]);
+            if (level != previous) ++signalChanges[pin];
+            previous = level;
+        }
+    }
+}
+
+void pollTestTone() {
+    if (!toneActive) return;
+    constexpr uint32_t kToneSamples = kSampleRate * 2;
+    constexpr float kPi = 3.14159265f;
+    const size_t count = min(static_cast<uint32_t>(kSamples), kToneSamples - tonePosition);
+    for (size_t i = 0; i < count; ++i) {
+        const uint32_t position = tonePosition + i;
+        const float envelope = min(1.0f, min(position / 320.0f, (kToneSamples - position) / 320.0f));
+        const int16_t sample = static_cast<int16_t>(3000.0f * envelope * sinf(2.0f * kPi * 440.0f * position / kSampleRate));
+        playbackPcm[2 * i] = playbackPcm[2 * i + 1] = sample;
+    }
+    size_t written = 0;
+    const esp_err_t result = i2s_write(kPlaybackPort, playbackPcm, count * 4, &written, portMAX_DELAY);
+    if (result != ESP_OK || written != count * 4) {
+        toneActive = false;
+        checkSignals = false;
+        return;
+    }
+    if (checkSignals) sampleSpeakerSignals();
+    tonePosition += count;
+    if (tonePosition >= kToneSamples) {
+        toneActive = false;
+        if (checkSignals && !audioStreaming) {
+            Serial.printf("Speaker GPIO transitions: BCLK14=%lu WS17=%lu DATA18=%lu\n",
+                          static_cast<unsigned long>(signalChanges[0]),
+                          static_cast<unsigned long>(signalChanges[1]),
+                          static_cast<unsigned long>(signalChanges[2]));
+        }
+        checkSignals = false;
+    }
+}
 
 void convertMicrophoneSamples(size_t count, uint16_t &peak, uint64_t &sum) {
     peak = 0;
@@ -69,11 +118,22 @@ bool startAudioDiagnostic() {
     pins.data_out_num = 18;
     pins.data_in_num = I2S_PIN_NO_CHANGE;
     pins.mck_io_num = I2S_PIN_NO_CHANGE;
-    return i2s_driver_install(kPlaybackPort, &playback, 0, nullptr) == ESP_OK
-        && i2s_set_pin(kPlaybackPort, &pins) == ESP_OK;
+    esp_err_t result = i2s_driver_install(kPlaybackPort, &playback, 0, nullptr);
+    if (result != ESP_OK) {
+        Serial.printf("Speaker I2S install failed: %s\n", esp_err_to_name(result));
+        return false;
+    }
+    result = i2s_set_pin(kPlaybackPort, &pins);
+    if (result != ESP_OK) {
+        Serial.printf("Speaker I2S pin setup failed: %s\n", esp_err_to_name(result));
+        return false;
+    }
+    Serial.println("Speaker I2S ready");
+    return true;
 }
 
 void pollAudioDiagnostic() {
+    pollTestTone();
     size_t bytesRead = 0;
     if (i2s_read(kCapturePort, microphoneSamples, sizeof(microphoneSamples), &bytesRead, 0) != ESP_OK
             || bytesRead == 0) return;
@@ -110,6 +170,7 @@ bool isAudioMonitorActive() {
 void playSerialPcm(const uint8_t* data, size_t length) {
     constexpr size_t kMaxMonoSamples = 320;
     if (length % 2 || length / 2 > kMaxMonoSamples) return;
+    toneActive = false;
     int16_t stereo[kMaxMonoSamples * 2];
     const size_t count = length / 2;
     for (size_t i = 0; i < count; ++i) {
@@ -121,16 +182,25 @@ void playSerialPcm(const uint8_t* data, size_t length) {
 }
 
 void stopSerialPlayback() {
+    toneActive = false;
+    checkSignals = false;
     i2s_stop(kPlaybackPort);
     i2s_zero_dma_buffer(kPlaybackPort);
     i2s_start(kPlaybackPort);
 }
 
 void playAudioTestTone() {
-    constexpr float kPi = 3.14159265f;
-    for (size_t i = 0; i < kSamples; ++i) {
-        playbackPcm[i] = static_cast<int16_t>(500.0f * sinf(2.0f * kPi * 440.0f * i / kSampleRate));
+    checkSignals = false;
+    tonePosition = 0;
+    toneActive = true;
+}
+
+void checkSpeakerSignals() {
+    if (audioStreaming) return;
+    for (size_t pin = 0; pin < 3; ++pin) {
+        gpio_input_enable(speakerPins[pin]);
+        signalChanges[pin] = 0;
     }
-    size_t written = 0;
-    i2s_write(kPlaybackPort, playbackPcm, sizeof(playbackPcm), &written, portMAX_DELAY);
+    playAudioTestTone();
+    checkSignals = true;
 }

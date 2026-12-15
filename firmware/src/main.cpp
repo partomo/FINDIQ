@@ -46,6 +46,7 @@ void handleSerialCommand(char command) {
         case 'b': robotDisplay.blink(); break;
 #endif
         case 't': playAudioTestTone(); break;
+        case 'u': checkSpeakerSignals(); break;
         case 'a': startAudioMonitor(); break;
         case 'x': stopAudioMonitor(); break;
         case 'z': stopSerialPlayback(); break;

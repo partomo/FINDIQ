@@ -67,3 +67,7 @@ flowchart LR
 | `SPK+`, `SPK-` | The two speaker leads, one per output. The speaker connects across the output pair. |
 
 Check the breakout's `SD` or `MODE` and `GAIN` defaults before changing them. Play a short test tone at low volume and confirm that the selected I²S channel reaches the speaker. If the speaker is silent, check power, shutdown mode, the selected channel, and the three I²S signals. Repeat with the display on and Wi-Fi active, then check in the robot software that playback stays out of the conversation input.
+
+With the full firmware running and the host voice session stopped, send `t` over serial at 921600 baud to play a two-second 440 Hz tone on both I²S channels. Startup reports `Speaker I2S ready` after driver and pin initialization. This confirms software initialization only. Audible output also requires a powered amplifier and a connected speaker.
+
+Send `u` to play the same tone and count observed GPIO level transitions on BCLK, LRCLK and data. Nonzero counts show activity at the ESP32 pins. They do not verify signal timing, wiring at the amplifier or speaker output. Run this command with USB microphone streaming stopped so its text report does not enter the PCM stream.

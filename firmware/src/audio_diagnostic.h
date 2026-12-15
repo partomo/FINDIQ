@@ -9,6 +9,7 @@ void stopSerialPlayback();
 bool startAudioDiagnostic();
 void pollAudioDiagnostic();
 void playAudioTestTone();
+void checkSpeakerSignals();
 void startAudioMonitor();
 void stopAudioMonitor();
 bool isAudioMonitorActive();
