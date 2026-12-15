@@ -8,6 +8,18 @@ constexpr int kLeftCenterX = 62;
 constexpr int kRightCenterX = 178;
 constexpr int kEyeCenterY = 96;
 
+const char* labelFor(FaceState state) {
+    switch (state) {
+        case FaceState::Idle: return "IDLE";
+        case FaceState::Listening: return "LISTENING";
+        case FaceState::Processing: return "PROCESSING";
+        case FaceState::Speaking: return "SPEAKING";
+        case FaceState::MicrophoneOff: return "MICROPHONE OFF";
+        case FaceState::Error: return "ERROR";
+    }
+    return "UNKNOWN";
+}
+
 EmotionManager::Emotion emotionFor(FaceState state) {
     switch (state) {
         case FaceState::Idle: return EmotionManager::NORMAL;
@@ -79,7 +91,21 @@ void RobotDisplay::resume() {
         suspended_ = false;
         lastFrame_ = millis();
         lastMouthFrame_ = -1;
+        lastLabelState_ = -1;
     }
+}
+
+void RobotDisplay::drawStateLabel() {
+    const int key = static_cast<int>(state_);
+    if (!screen_ || key == lastLabelState_) return;
+    screen_->fillRect(0, 225, 240, 95, Cfg::BG_COLOR);
+    screen_->drawFastHLine(24, 237, 192, Cfg::EYE_COLOR);
+    screen_->setTextFont(1);
+    screen_->setTextSize(2);
+    screen_->setTextColor(Cfg::EYE_COLOR, Cfg::BG_COLOR);
+    screen_->setTextDatum(MC_DATUM);
+    screen_->drawString(labelFor(state_), 120, 276);
+    lastLabelState_ = key;
 }
 
 void RobotDisplay::drawMouth(uint32_t now) {
@@ -142,7 +168,9 @@ EyeState RobotDisplay::resolveEye(Side side) const {
 }
 
 void RobotDisplay::update(uint32_t now) {
-    if (suspended_ || !screen_ || !left_ || !right_) return;
+    if (suspended_ || !screen_) return;
+    drawStateLabel();
+    if (!left_ || !right_) return;
     const uint32_t elapsed = now - lastFrame_;
     if (elapsed < kFrameIntervalMs) return;
     lastFrame_ = now;
