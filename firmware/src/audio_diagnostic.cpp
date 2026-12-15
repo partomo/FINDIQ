@@ -1,4 +1,5 @@
 #include "audio_diagnostic.h"
+#include "stream_packets.h"
 
 #include <Arduino.h>
 #include <driver/gpio.h>
@@ -142,7 +143,11 @@ void pollAudioDiagnostic() {
     uint64_t sum = 0;
     convertMicrophoneSamples(count, peak, sum);
     if (audioStreaming) {
-        Serial.write(reinterpret_cast<const uint8_t *>(capturePcm), count * sizeof(capturePcm[0]));
+        if (isFramedStream()) {
+            sendStreamPacket('M', reinterpret_cast<const uint8_t *>(capturePcm), count * sizeof(capturePcm[0]));
+        } else {
+            Serial.write(reinterpret_cast<const uint8_t *>(capturePcm), count * sizeof(capturePcm[0]));
+        }
         return;
     }
     const uint32_t now = millis();
@@ -155,7 +160,7 @@ void pollAudioDiagnostic() {
 
 void startAudioMonitor() {
     audioStreaming = true;
-    Serial.println("MIC1 16000");
+    Serial.println(isFramedStream() ? "MIC2 16000" : "MIC1 16000");
 }
 
 void stopAudioMonitor() {

@@ -6,6 +6,7 @@
 #endif
 
 #include "audio_diagnostic.h"
+#include "stream_packets.h"
 #ifndef AUDIO_MONITOR_ONLY
 #include "robot_display.h"
 #endif
@@ -72,7 +73,8 @@ void handleSerialCommand(char command) {
 #endif
         case 't': playAudioTestTone(); break;
         case 'u': checkSpeakerSignals(); break;
-        case 'a': startAudioMonitor(); break;
+        case 'a': setFramedStream(false); startAudioMonitor(); break;
+        case 'A': setFramedStream(true); startAudioMonitor(); break;
         case 'x': stopAudioMonitor(); break;
         case 'z': stopSerialPlayback(); break;
 #ifndef AUDIO_MONITOR_ONLY
@@ -140,6 +142,8 @@ void drawDiagnostic() {
 }
 
 void pollTouch(uint32_t now) {
+    static uint32_t lastSampleAt = 0;
+    static uint16_t lastX = 0, lastY = 0;
     const bool reading = touchscreen.touched();
     if (reading != lastTouch) {
         lastTouch = reading;
@@ -147,11 +151,26 @@ void pollTouch(uint32_t now) {
     }
     if (now - touchChangedAt >= kDebounceMs && stableTouch != reading) {
         stableTouch = reading;
-        Serial.printf("touch %s\n", stableTouch ? "pressed" : "released");
+        if (stableTouch) {
+            const TS_Point point = touchscreen.getPoint();
+            lastX = constrain(point.x, 0, 4095);
+            lastY = constrain(point.y, 0, 4095);
+            robotDisplay.blink();
+        }
+        if (isFramedStream() && isAudioMonitorActive()) {
+            sendTouchSample(stableTouch, lastX, lastY);
+            lastSampleAt = now;
+        } else {
+            Serial.printf("touch %s\n", stableTouch ? "pressed" : "released");
+        }
     }
-    if (stableTouch) {
+    if (stableTouch && now - lastSampleAt >= 50) {
         const TS_Point point = touchscreen.getPoint();
-        Serial.printf("touch raw x=%d y=%d z=%d\n", point.x, point.y, point.z);
+        lastX = constrain(point.x, 0, 4095);
+        lastY = constrain(point.y, 0, 4095);
+        lastSampleAt = now;
+        if (isFramedStream() && isAudioMonitorActive()) sendTouchSample(true, lastX, lastY);
+        else if (!isAudioMonitorActive()) Serial.printf("touch raw x=%d y=%d z=%d\n", point.x, point.y, point.z);
     }
 }
 
@@ -166,9 +185,9 @@ void pollTtp223(uint32_t now) {
     if (stableTtp) {
         ttpPressedAt = now;
         ttpHeld = false;
-        Serial.println("ttp223 pressed");
+        if (!isAudioMonitorActive()) Serial.println("ttp223 pressed");
     } else {
-        Serial.println(ttpHeld ? "ttp223 released after hold" : "ttp223 tapped");
+        if (!isAudioMonitorActive()) Serial.println(ttpHeld ? "ttp223 released after hold" : "ttp223 tapped");
     }
     if (stableTtp) return;
 }
@@ -212,10 +231,8 @@ void loop() {
         robotDisplay.setState(FaceState::Sleeping);
         sleepPending = errorShown = false;
     }
-    if (!isAudioMonitorActive()) {
-        pollTouch(now);
-        pollTtp223(now);
-    }
+    if (!isAudioMonitorActive() || isFramedStream()) pollTouch(now);
+    if (!isAudioMonitorActive()) pollTtp223(now);
     robotDisplay.update(now);
     if (!isAudioMonitorActive() && stableTtp && !ttpHeld && now - ttpPressedAt >= kHoldMs) {
         ttpHeld = true;

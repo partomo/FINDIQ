@@ -16,13 +16,16 @@ from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
 
 from backend.modules.voice_agent.infrastructure.serial_audio_protocol import (
-    FRAME_BYTES,
     MAX_PLAYBACK_BYTES,
     SAMPLE_RATE,
     STOP_COMMAND,
     open_inmp441_stream,
     playback_packet,
 )
+
+from backend.modules.voice_agent.infrastructure.serial_touch_protocol import StreamDecoder, TouchSample
+from backend.modules.voice_agent.infrastructure.touch_gestures import TouchGestures
+from backend.modules.voice_agent.infrastructure.touch_sound import TouchSoundPlayer
 
 if TYPE_CHECKING:
     import serial
@@ -31,9 +34,12 @@ if TYPE_CHECKING:
 class SerialAudioInputTransport(BaseInputTransport):
     """Read signed 16-bit mono PCM from USB serial and feed Pipecat input."""
 
-    def __init__(self, port_name: str) -> None:
+    def __init__(self, port_name: str, output_device_index: int | None = None) -> None:
         super().__init__(TransportParams(audio_in_enabled=True, audio_in_sample_rate=SAMPLE_RATE))
         self._port_name = port_name
+        self._decoder = StreamDecoder()
+        self._gestures = TouchGestures()
+        self._touch_player = TouchSoundPlayer(output_device_index)
         self._serial_port: serial.Serial | None = None
         self._reader_task: asyncio.Task[None] | None = None
         self._stopping = False
@@ -57,7 +63,7 @@ class SerialAudioInputTransport(BaseInputTransport):
 
     async def start(self, frame: StartFrame) -> None:
         await super().start(frame)
-        self._serial_port = await asyncio.to_thread(open_inmp441_stream, self._port_name)
+        self._serial_port = await asyncio.to_thread(open_inmp441_stream, self._port_name, framed=True)
         await self.set_transport_ready(frame)
         self._stopping = False
         self._reader_task = self.create_task(self._read_audio())
@@ -70,7 +76,7 @@ class SerialAudioInputTransport(BaseInputTransport):
                 await self.write_host_data(b"h")
                 next_heartbeat = now + 1.0
             try:
-                pcm = await asyncio.to_thread(self._serial_port.read, FRAME_BYTES)
+                data = await asyncio.to_thread(self._serial_port.read, max(1, min(self._serial_port.in_waiting, 4096)))
             except OSError as error:
                 if not self._stopping:
                     logger.error("INMP441 serial input failed on {}: {}", self._port_name, error)
@@ -78,8 +84,15 @@ class SerialAudioInputTransport(BaseInputTransport):
                 break
             if self._stopping:
                 break
-            if pcm:
-                await self.push_audio_frame(InputAudioRawFrame(pcm, SAMPLE_RATE, 1))
+            now = asyncio.get_running_loop().time()
+            for packet in self._decoder.feed(data):
+                if isinstance(packet, TouchSample):
+                    for reaction in self._gestures.update(packet, now):
+                        self._touch_player.play(reaction)
+                else:
+                    await self.push_audio_frame(InputAudioRawFrame(packet, SAMPLE_RATE, 1))
+            for reaction in self._gestures.tick(now):
+                self._touch_player.play(reaction)
 
     async def _stop_serial_input(self) -> None:
         self._stopping = True
@@ -97,6 +110,7 @@ class SerialAudioInputTransport(BaseInputTransport):
                 self._reader_task.cancel()
                 await asyncio.gather(self._reader_task, return_exceptions=True)
             self._reader_task = None
+        await asyncio.to_thread(self._touch_player.close)
         if self._serial_port is not None:
             await asyncio.to_thread(self._serial_port.close)
             self._serial_port = None
@@ -157,7 +171,7 @@ class SerialAudioTransport(BaseTransport):
         self, port_name: str, output_device_index: int | None = None, *, robot_speaker: bool = False,
     ) -> None:
         super().__init__(name="ESP32 INMP441 serial audio")
-        self._input = SerialAudioInputTransport(port_name)
+        self._input = SerialAudioInputTransport(port_name, output_device_index)
         self.display_observer = None
         self._output = SerialSpeakerOutput(self._input) if robot_speaker else LocalAudioTransport(
             LocalAudioTransportParams(

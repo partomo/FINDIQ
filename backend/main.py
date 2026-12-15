@@ -53,6 +53,7 @@ def parse_arguments() -> argparse.Namespace:
         help="Download speech assets required by the selected voice mode.",
     )
     mode.add_argument("--list-devices", action="store_true", help="List local audio devices.")
+    mode.add_argument("--touch-test", metavar="PORT", help="Test robot touch reactions through the host speaker.")
     mode.add_argument("--robot", action="store_true", help="Serve the robot WebSocket endpoint.")
     mode.add_argument(
         "--serial-monitor",
@@ -451,6 +452,10 @@ def main() -> int:
 
             app = create_robot_app(voice_worker_factory(args))
             uvicorn.run(app, host=args.robot_bind, port=args.robot_port, ws_max_size=65536)
+        elif args.touch_test:
+            from backend.modules.voice_agent.infrastructure.serial_touch_test import run_touch_test
+
+            run_touch_test(args.touch_test, output_device=args.output_device)
         elif args.serial_monitor:
             from backend.modules.voice_agent.infrastructure.serial_audio_monitor import (
                 run_serial_audio_monitor,

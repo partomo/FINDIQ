@@ -75,3 +75,10 @@ flowchart LR
 ```
 
 Connect `VCC` to the verified 3.3 V rail, `GND` to common ground, and `OUT` to `IO7` (GPIO7). Use direct output mode so the signal follows the finger throughout a press. Check the module's polarity and jumper settings, then measure or log the output at rest, during a tap, while held, and after release. Test again with the sensor mounted behind its intended enclosure surface. [Tontek TTP223 specifications](https://www.tontek.com.tw/product/product2?idx=243&lang=en)
+
+
+## Touch reactions
+
+Connect the XPT2046 touch pins as listed above. Flash the current firmware before using touch reactions. During a USB voice session, the host receives touch samples alongside microphone audio and plays locally synthesized sounds through the laptop speaker. A double tap within 450 ms produces an ouch-like exclamation, rubbing produces a gentle hum, a hold produces a sustained chirp, and a single tap produces a short chirp. The face blinks on contact. Resistive touch measures one contact at a time, so double taps mean successive taps.
+
+Test without starting the voice service using `python -m backend.main --touch-test COM6` from the project environment. Use the actual port and close other serial applications first. Add `--output-device INDEX` to select a host speaker. Touch thresholds use raw coordinates and may need adjustment for the installed panel. The separate raw microphone monitor does not report touch.
