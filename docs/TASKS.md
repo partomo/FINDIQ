@@ -18,6 +18,8 @@ Follow the [project rules](../AGENTS.md), [backend rules](../backend/AGENTS.md) 
 
 Establish a repeatable baseline for the existing bilingual CLI and local models.
 
+The local timing summarizer reports stage counts, missing events, median and nearest-rank p95. Human-spoken coverage and cold/warm conditions still need a complete recorded assessment.
+
 **Prerequisites** None. [Specification](../README.md#local-testing-and-measurements)
 
 - [ ] Exercise Persian names, numbers, pauses, silence, background noise, both wake pronunciations, false wakes and mixed English words. Record sample counts and transcription, wake and response outcomes.

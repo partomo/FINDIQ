@@ -196,6 +196,8 @@ Use `after_vad_ms` for recognition latency and `after_speech_ms` for cumulative 
 
 For cold trials, restart the CLI and unload the Ollama model with `ollama stop <model>` before each run. For warm trials leave both running after a full response. Record sample counts, model versions, audio devices and test conditions. Report median and nearest-rank p95 for each stage and condition.
 
+Summarize timing logs locally with `python scripts/summarize_voice_measurements.py --run warm=warm.log --run cold=cold.log --stimuli warm=20 --stimuli cold=10`. Use one CLI run per file. Add `--exclude warm:3` for a split or overlapping segment. The report omits transcripts and lists missing stage events and unobserved stimuli. Record speech and wake outcomes separately.
+
 ## Longer-term runtime options
 
 The first physical release uses the laptop as host. A home server, an Android host and a remote service are candidates for later evaluation. Persistent history and external commands also require decisions about retention and authorization. [Roadmap and dependencies](docs/TASKS.md)
