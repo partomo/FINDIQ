@@ -87,3 +87,6 @@ Test without starting the voice service using `python -m backend.main --touch-te
 ElevenLabs generates each reaction on first use with `ELEVENLABS_API_KEY` and stores the result in the ignored `.local/touch-sounds` directory. The first reaction can take several seconds and uses API credits. Subsequent touches reuse the cached audio. Edit `PROMPTS` in `backend/modules/voice_agent/infrastructure/touch_sound.py` to change the character sounds. Changing a prompt generates a new cache entry.
 
 To generate all four sounds before testing, run `python -m backend.main --prepare-touch-sounds` from the project environment. This uses credits for missing sounds. API errors are reported in the host log. The host needs network access and a key with Sound Effects permission and available credits.
+
+
+Offline voice previews can be generated with the installed Piper English Amy model using `python scripts/generate_touch_sounds.py`. The script writes `local-double_tap.wav`, `local-pet.wav`, `local-tap.wav`, `local-hold.wav`, and `local-laugh.wav` under `.local/touch-sounds`. The first four are played in preference to ElevenLabs effects. The laugh is a preview and has no assigned gesture. These voices are locally synthesized and differ from the Realtime voice. Remove or rename a local WAV to use the ElevenLabs path for that gesture.

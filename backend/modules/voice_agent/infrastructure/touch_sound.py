@@ -1,4 +1,4 @@
-"""Generate and play touchscreen reactions using ElevenLabs Sound Effects."""
+"""Play local touchscreen voices or generate ElevenLabs sound effects."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import queue
 import tempfile
 import threading
 import time
+import wave
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.error import HTTPError
@@ -55,12 +56,18 @@ PROMPTS = {
 
 
 class ElevenLabsTouchSounds:
-    """Generate each prompt on demand and reuse its local PCM recording."""
+    """Prefer local voice files and cache generated ElevenLabs recordings."""
 
     def __init__(self, cache_directory: Path = CACHE_DIRECTORY) -> None:
         self._directory = cache_directory
 
     def get(self, reaction: TouchReaction) -> bytes:
+        local_voice = self._directory / f"local-{reaction.value}.wav"
+        if local_voice.is_file():
+            with wave.open(str(local_voice), "rb") as wav:
+                if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate(), wav.getcomptype()) != (1, 2, RATE, "NONE"):
+                    raise RuntimeError(f"Local touch sound must be mono PCM16 at {RATE} Hz: {local_voice}")
+                return wav.readframes(wav.getnframes())
         prompt = PROMPTS[reaction]
         payload = {
             "text": prompt.text, "duration_seconds": prompt.seconds,

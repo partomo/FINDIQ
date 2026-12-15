@@ -1,4 +1,5 @@
 import unittest
+import wave
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -74,3 +75,17 @@ class TouchTests(unittest.TestCase):
             with patch.dict("os.environ", {}, clear=True):
                 with self.assertRaisesRegex(RuntimeError, "ELEVENLABS_API_KEY"):
                     sounds.get(TouchReaction.PET)
+
+    def test_local_voice_is_used_without_an_api_key(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "local-pet.wav"
+            with wave.open(str(path), "wb") as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(24000)
+                wav.writeframes(b"\x01\x00" * 100)
+            with patch.dict("os.environ", {}, clear=True), patch(
+                "backend.modules.voice_agent.infrastructure.touch_sound.urlopen"
+            ) as request:
+                self.assertEqual(ElevenLabsTouchSounds(Path(directory)).get(TouchReaction.PET), b"\x01\x00" * 100)
+                request.assert_not_called()
