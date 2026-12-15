@@ -25,10 +25,16 @@ public:
 
 private:
     void resume();
-    void renderFace(uint32_t now);
+    void drawMouth(uint32_t now);
+    EyeState resolveEye(Side side) const;
+
     TFT_eSPI* screen_ = nullptr;
-    TFT_eSprite* face_ = nullptr;
+    TFT_eSprite* left_ = nullptr;
+    TFT_eSprite* right_ = nullptr;
+    TFT_eSprite* mouth_ = nullptr;
     FaceState state_ = FaceState::Idle;
+    int lastMouthFrame_ = -1;
+    EmotionManager emotion_;
     AnimationManager animation_;
     BlinkSystem blink_;
     uint32_t lastFrame_ = 0;

@@ -13,7 +13,8 @@ EmotionManager::Emotion emotionFor(FaceState state) {
         case FaceState::Idle: return EmotionManager::NORMAL;
         case FaceState::Listening: return EmotionManager::LISTENING;
         case FaceState::Processing: return EmotionManager::THINKING;
-        case FaceState::Speaking: return EmotionManager::HAPPY;
+        // Keep the eyes open while the mouth conveys speech.
+        case FaceState::Speaking: return EmotionManager::NORMAL;
         case FaceState::MicrophoneOff: return EmotionManager::SLEEPY;
         case FaceState::Error: return EmotionManager::ERROR;
     }
