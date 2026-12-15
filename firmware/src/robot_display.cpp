@@ -39,12 +39,23 @@ void RobotDisplay::begin(TFT_eSPI& screen) {
         right_ = nullptr;
         return;
     }
+    mouth_ = new TFT_eSprite(screen_);
+    mouth_->setColorDepth(16);
+    if (!mouth_->createSprite(112, 42)) {
+        Serial.println("Mouth sprite allocation failed");
+        delete mouth_;
+        mouth_ = nullptr;
+    }
     animation_.boot();
     lastFrame_ = millis();
 }
 
 void RobotDisplay::setState(FaceState state) {
     resume();
+    if (state_ != state) {
+        state_ = state;
+        lastMouthFrame_ = -1;
+    }
     emotion_.setEmotion(emotionFor(state));
 }
 
@@ -66,7 +77,55 @@ void RobotDisplay::resume() {
         screen_->fillScreen(Cfg::BG_COLOR);
         suspended_ = false;
         lastFrame_ = millis();
+        lastMouthFrame_ = -1;
     }
+}
+
+void RobotDisplay::drawMouth(uint32_t now) {
+    if (!mouth_) return;
+    int frame = 0;
+    if (state_ == FaceState::Speaking) frame = (now / 105) % 4;
+    if (state_ == FaceState::Processing) frame = (now / 300) % 3;
+    if (state_ == FaceState::Listening) frame = (now / 450) % 2;
+    const int key = static_cast<int>(state_) * 4 + frame;
+    if (key == lastMouthFrame_) return;
+    lastMouthFrame_ = key;
+    auto& m = *mouth_;
+    const uint16_t color = Cfg::EYE_COLOR;
+    m.fillSprite(Cfg::BG_COLOR);
+    switch (state_) {
+        case FaceState::Idle:
+            m.drawLine(37, 17, 47, 24, color);
+            m.drawFastHLine(47, 24, 18, color);
+            m.drawLine(65, 24, 75, 17, color);
+            break;
+        case FaceState::Listening:
+            m.fillSmoothRoundRect(44, 9, 24, 24, 11, color, Cfg::BG_COLOR);
+            m.fillSmoothRoundRect(47, 12, 18, 18, 8, Cfg::BG_COLOR, color);
+            m.fillCircle(56, 21, 3 + frame * 2, color);
+            break;
+        case FaceState::Processing:
+            m.drawRoundRect(24, 10, 64, 22, 10, color);
+            for (int i = 0; i < 3; ++i)
+                m.fillCircle(40 + i * 16, 21, i == frame ? 4 : 2, color);
+            break;
+        case FaceState::Speaking: {
+            const int heights[] = {8, 24, 15, 20};
+            const int h = heights[frame];
+            m.fillSmoothRoundRect(26, 21 - h / 2, 60, h, h / 2, color, Cfg::BG_COLOR);
+            m.fillRoundRect(34, 20 - h / 5, 44, max(2, h / 3), 2, Cfg::BG_COLOR);
+            break;
+        }
+        case FaceState::MicrophoneOff:
+            m.drawFastHLine(34, 21, 44, color);
+            m.drawLine(45, 29, 66, 12, color);
+            break;
+        case FaceState::Error:
+            m.drawLine(36, 24, 56, 15, Cfg::ERROR_COLOR);
+            m.drawLine(56, 15, 76, 24, Cfg::ERROR_COLOR);
+            break;
+    }
+    m.pushSprite(64, 175);
 }
 
 EyeState RobotDisplay::resolveEye(Side side) const {
@@ -99,4 +158,5 @@ void RobotDisplay::update(uint32_t now) {
     left_->pushSprite(kLeftCenterX - Cfg::SPRITE_W / 2, kEyeCenterY - Cfg::SPRITE_H / 2);
     right_->pushSprite(kRightCenterX - Cfg::SPRITE_W / 2, kEyeCenterY - Cfg::SPRITE_H / 2);
     screen_->endWrite();
+    drawMouth(now);
 }
