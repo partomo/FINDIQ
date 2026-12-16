@@ -289,8 +289,6 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
         build_personal_memory_assistant(args.memory_path) if enable_personal_memory else None
     )
     if args.voice_mode == "elevenlabs-realtime":
-        if args.robot:
-            raise RuntimeError("ElevenLabs Realtime is currently available in laptop mode only.")
         if args.llm_provider != "ollama" or args.llm_model or args.tts_provider != "local":
             raise RuntimeError(
                 "ElevenLabs Realtime supplies its own language model and speech services; "
@@ -304,13 +302,13 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
             personal_memory_enabled=personal_memory is not None,
             allow_barge_in=not args.no_barge_in,
         )
-        client_secret = create_client_secret(realtime_settings)
         from backend.modules.voice_agent.infrastructure.local_voice import (
             assemble_elevenlabs_realtime_worker,
             build_elevenlabs_realtime_service,
         )
 
         def build_realtime_worker(transport, _coordinator):
+            client_secret = create_client_secret(realtime_settings)
             return assemble_elevenlabs_realtime_worker(
                 transport,
                 build_elevenlabs_realtime_service(
@@ -495,7 +493,11 @@ def main() -> int:
 
             from backend.robot_host import create_robot_app
 
-            app = create_robot_app(voice_worker_factory(args), output_device_index=args.output_device)
+            app = create_robot_app(
+                voice_worker_factory(args),
+                output_device_index=args.output_device,
+                realtime=args.voice_mode == "elevenlabs-realtime",
+            )
             uvicorn.run(app, host=args.robot_bind, port=args.robot_port, ws_max_size=65536)
         elif args.prepare_touch_sounds:
             from backend.modules.voice_agent.infrastructure.touch_gestures import TouchReaction

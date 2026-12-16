@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. The personal-memory and model-selection decisions are amended by [ADR 0006](0006-realtime-personal-memory-tool.md).
+Accepted. The personal-memory and model-selection decisions are amended by [ADR 0006](0006-realtime-personal-memory-tool.md). The robot LAN extension is defined by [ADR 0008](0008-realtime-over-robot-lan.md).
 
 ## Context
 
@@ -21,4 +21,4 @@ Realtime mode does not use the local wake phrase gate or host-local date/time as
 - Voice mode is selected independently from the existing TTS and LLM flags; the default pipeline behavior is unchanged.
 - Realtime mode requires an internet connection and an account with access to the selected Realtime model. Usage follows ElevenLabs account pricing and limits.
 - The short-lived websocket credential is kept in process memory and expires after ten minutes; the configured Realtime conversation limit is also ten minutes.
-- The mode remains laptop-only until the robot transport, wake behavior, and local-memory policy have an explicit design.
+- Robot LAN use is an opt-in host mode defined in ADR 0008. Personal memory remains disabled for that network worker, and the laptop remains responsible for credentials, Realtime session setup, and audio output.

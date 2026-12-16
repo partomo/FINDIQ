@@ -14,7 +14,7 @@ from backend.modules.voice_agent.infrastructure.robot_transport import RobotSeri
 
 def create_robot_app(
     build_worker: Callable[[RobotTransport, TurnCoordinator], PipelineWorker],
-    *, output_device_index: int | None = None,
+    *, output_device_index: int | None = None, realtime: bool = False,
 ) -> FastAPI:
     app = FastAPI()
     occupied = False
@@ -97,7 +97,14 @@ def create_robot_app(
                 return frame
 
             serializer.deserialize = receive_with_telemetry
-            transport = RobotTransport(socket, serializer, coordinator, output_device_index=output_device_index, volume=volume)
+            transport = RobotTransport(
+                socket,
+                serializer,
+                coordinator,
+                output_device_index=output_device_index,
+                volume=volume,
+                realtime=realtime,
+            )
             worker = build_worker(transport, coordinator)
             runner = WorkerRunner(handle_sigint=False)
 

@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 from pipecat.frames.frames import (
     CancelFrame, InputAudioRawFrame, InterruptionFrame, LLMFullResponseEndFrame,
     LLMFullResponseStartFrame, OutputAudioRawFrame, OutputTransportMessageFrame, TTSStoppedFrame,
-    UserStartedSpeakingFrame, UserStoppedSpeakingFrame,
+    BotStartedSpeakingFrame, UserStartedSpeakingFrame, UserStoppedSpeakingFrame,
+    VADUserStartedSpeakingFrame, VADUserStoppedSpeakingFrame,
 )
 from starlette.websockets import WebSocketDisconnect
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
@@ -45,6 +46,28 @@ class RobotTransportTests(unittest.IsolatedAsyncioTestCase):
         messages = [json.loads(call.args[0]) for call in socket.send_text.await_args_list]
         self.assertEqual([message["data"]["state"] for message in messages], ["listening", "processing"])
         self.assertTrue(all(message["topic"] == "display.state" for message in messages))
+
+    async def test_realtime_lan_face_updates_follow_provider_activity(self):
+        socket = AsyncMock()
+        with patch("backend.modules.voice_agent.infrastructure.robot_transport.LocalAudioTransport") as local:
+            local.return_value.output.return_value = FrameProcessor()
+            transport = RobotTransport(
+                socket, RobotSerializer(socket), TurnCoordinator(robot=True), realtime=True,
+            )
+            for frame in (
+                VADUserStartedSpeakingFrame(),
+                VADUserStoppedSpeakingFrame(),
+                BotStartedSpeakingFrame(),
+            ):
+                await transport.display_observer.on_push_frame(
+                    SimpleNamespace(frame=frame, direction=FrameDirection.DOWNSTREAM)
+                )
+
+        messages = [json.loads(call.args[0]) for call in socket.send_text.await_args_list]
+        self.assertEqual(
+            [message["data"]["state"] for message in messages],
+            ["listening", "processing", "speaking"],
+        )
 
     async def test_microphone_pcm_and_command_responses(self):
         socket = AsyncMock()
