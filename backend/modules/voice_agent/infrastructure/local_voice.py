@@ -51,6 +51,7 @@ from backend.modules.voice_agent.infrastructure.context_compaction import Conver
 from backend.modules.voice_agent.infrastructure.bilingual_stt import BilingualSTT
 from backend.modules.voice_agent.infrastructure.bilingual_tts import BilingualTTS
 from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
+    MAX_RESPONSE_OUTPUT_TOKENS,
     REALTIME_MEMORY_SYSTEM_PROMPT,
     REALTIME_SYSTEM_PROMPT,
     SHORT_SPOKEN_REPLY,
@@ -352,7 +353,7 @@ def build_elevenlabs_realtime_service(
                     language=None if input_language == "auto" else input_language,
                 ),
                 turn_detection=realtime_events.SemanticTurnDetection(
-                    eagerness="medium",
+                    eagerness="high",
                     create_response=True,
                     interrupt_response=allow_barge_in,
                 ),
@@ -362,6 +363,7 @@ def build_elevenlabs_realtime_service(
                 voice=voice,
             ),
         ),
+        max_output_tokens=MAX_RESPONSE_OUTPUT_TOKENS,
     )
     return OpenAIRealtimeLLMService(
         api_key=client_secret,
