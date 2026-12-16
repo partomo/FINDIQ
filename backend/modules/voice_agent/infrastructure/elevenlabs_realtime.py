@@ -6,10 +6,12 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 SHORT_SPOKEN_REPLY = (
-    "Answer directly in one or two short spoken sentences by default. "
-    "Omit extra examples, repetition, and follow-up questions unless needed. "
-    "Give more detail when the user explicitly asks for it or accuracy requires it. "
+    "Answer directly in one brief spoken sentence by default, using at most two only when needed. "
+    "Aim for fewer than 25 words. Do not add background, examples, repetition, or a closing offer. "
+    "Expand only when the user explicitly asks or accuracy requires it. "
 )
+
+MAX_RESPONSE_OUTPUT_TOKENS = 1024
 
 _REALTIME_COMMON_PROMPT = (
     "You are Fındıq, a small, friendly robot. Reply in the language of the latest user request "
@@ -92,13 +94,14 @@ def create_client_secret(settings: ElevenLabsRealtimeSettings) -> str:
                         else {}
                     ),
                     "turn_detection": {
-                        "type": "semantic_vad", "eagerness": "medium",
+                        "type": "semantic_vad", "eagerness": "high",
                         "interrupt_response": settings.allow_barge_in,
                     },
                 },
                 "output": {"format": {"type": "audio/pcm"}, "voice": settings.voice_id},
             },
             "max_duration_seconds": 600,
+            "max_response_output_tokens": MAX_RESPONSE_OUTPUT_TOKENS,
         },
         "expires_after": {"anchor": "created_at", "seconds": 600},
     }
