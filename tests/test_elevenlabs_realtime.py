@@ -33,6 +33,9 @@ class ElevenLabsRealtimeTests(unittest.TestCase):
         session = payload["session"]
         turn_detection = session["audio"]["input"]["turn_detection"]
         self.assertIn("one brief spoken sentence", session["instructions"])
+        self.assertIn("Iranian Azerbaijani (South Azerbaijani)", session["instructions"])
+        self.assertIn("natural, colloquial Iranian Azerbaijani", session["instructions"])
+        self.assertEqual(session["audio"]["input"]["transcription"], {})
         self.assertEqual(session["max_response_output_tokens"], MAX_RESPONSE_OUTPUT_TOKENS)
         self.assertEqual(turn_detection["eagerness"], "high")
         self.assertTrue(turn_detection["interrupt_response"])
