@@ -126,6 +126,12 @@ void RobotDisplay::resume() {
 void RobotDisplay::drawStateLabel() {
     const int key = static_cast<int>(state_);
     if (!screen_ || key == lastLabelState_) return;
+    screen_->fillRoundRect(166, 0, 74, 20, 4, TFT_DARKGREY);
+    screen_->setTextFont(1);
+    screen_->setTextSize(1);
+    screen_->setTextColor(TFT_WHITE, TFT_DARKGREY);
+    screen_->setTextDatum(MC_DATUM);
+    screen_->drawString("SETUP", 203, 10);
     screen_->fillRect(0, 225, 240, 95, Cfg::BG_COLOR);
     screen_->drawFastHLine(24, 237, 192, Cfg::EYE_COLOR);
     screen_->setTextFont(1);
@@ -133,7 +139,7 @@ void RobotDisplay::drawStateLabel() {
     screen_->setTextColor(Cfg::EYE_COLOR, Cfg::BG_COLOR);
     screen_->setTextDatum(MC_DATUM);
     screen_->setTextSize(1);
-    screen_->drawString(touchCalibrated_ ? "TAP STATE TO START" : "CALIBRATE TOUCH FIRST", 120, 249);
+    screen_->drawString(touchCalibrated_ ? "TAP STATE TO START" : "TOUCH TO CALIBRATE", 120, 249);
     screen_->setTextSize(2);
     screen_->drawString(labelFor(state_), 120, 269);
     screen_->fillRoundRect(40, 292, 160, 25, 5, microphoneEnabled_ ? TFT_DARKGREEN : TFT_MAROON);

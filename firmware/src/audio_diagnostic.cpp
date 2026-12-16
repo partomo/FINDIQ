@@ -226,7 +226,7 @@ void playAudioTestTone() {
 void checkSpeakerSignals() {
     if (audioStreaming) return;
     for (size_t pin = 0; pin < 3; ++pin) {
-        gpio_input_enable(speakerPins[pin]);
+        gpio_set_direction(speakerPins[pin], GPIO_MODE_INPUT_OUTPUT);
         signalChanges[pin] = 0;
     }
     playAudioTestTone();

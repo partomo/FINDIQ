@@ -172,13 +172,13 @@ The following sections specify the first physical release. Wi-Fi setup, LAN micr
 
 With its microphone enabled, the idle robot will stream audio to the host for wake detection. A wake phrase alone or a start tap will show the listening face and play “Beepo!”. A wake phrase followed by a question in the same utterance will submit the question directly. A tap while listening will reset the 30-second window. A tap during processing or playback will cancel the current response and reopen listening.
 
-The touchscreen microphone toggle stops capture and transmission while allowing an active response to finish. Mute persists across restarts. Calibrate the touchscreen once using the `c` serial command before using the microphone button. A touch outside the button while muted shows “Microphone off”. Fixed display messages are in English.
+The touchscreen microphone toggle stops capture and transmission while allowing an active response to finish. Mute persists across restarts. If the screen has not been calibrated, touch it and follow the three targets; the `c` serial command can repeat calibration. A touch outside the button while muted shows “Microphone off”. Fixed display messages are in English.
 
 #### Network setup
 
 On first boot without saved settings, the robot starts a temporary password-protected Wi-Fi network and shows its password and connection instructions. Join it from a phone and open the address shown on the display. Enter the Wi-Fi credentials, laptop address and host port (default 8765). A successful Wi-Fi connection saves the settings even if the host is offline. An unsuccessful attempt preserves the previous settings and leaves the setup page available.
 
-Hold the TTP223 to reopen or exit setup. Starting a USB voice session also exits setup so the face can show conversation states. If the laptop address changes, enter its new address on the same page. The firmware uses the stored address for its LAN microphone connection. USB voice input takes priority while a USB session is active. Direct entry on the touchscreen and shortcuts on extra TTP223 sensors are later evaluations.
+Tap `SETUP` at the top right of the calibrated face screen or hold the TTP223 to reopen setup. Hold the TTP223 again to exit setup. Starting a USB voice session also exits setup so the face can show conversation states. If the laptop address changes, enter its new address on the same page. The firmware uses the stored address for its LAN microphone connection. USB voice input takes priority while a USB session is active. Direct entry on the touchscreen and shortcuts on extra TTP223 sensors are later evaluations.
 
 For this version, run the USB voice session without `--robot-speaker` to play replies through the laptop speaker.
 
