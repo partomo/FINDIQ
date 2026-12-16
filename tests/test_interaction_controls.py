@@ -26,3 +26,18 @@ class InteractionControlTests(unittest.IsolatedAsyncioTestCase):
             await controls.process_frame(tap, FrameDirection.DOWNSTREAM)
             controls.broadcast_interruption.assert_awaited_once()
             self.assertEqual(turns.state, ConversationState.LISTENING)
+
+    async def test_robot_controls_can_ignore_taps_in_realtime_mode(self):
+        turns = TurnCoordinator(robot=True)
+        controls = RobotControls(turns, enabled=False)
+        controls.push_frame = AsyncMock()
+        controls.broadcast_interruption = AsyncMock()
+        tap = InputTransportMessageFrame({
+            "topic": "sensor.trigger", "data": {"sensor": "touch", "type": "tap", "source": "screen"},
+        })
+
+        await controls.process_frame(tap, FrameDirection.DOWNSTREAM)
+
+        controls.push_frame.assert_not_awaited()
+        controls.broadcast_interruption.assert_not_awaited()
+        self.assertEqual(turns.state, ConversationState.IDLE)

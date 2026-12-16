@@ -116,10 +116,11 @@ Connect the board to the RDP host over the LAN using a configured address and st
 
 **Prerequisites** T05, T08. [Specification](../README.md#connection-and-testing)
 
-The firmware implements the LAN handshake and microphone stream. Replies play on the laptop in this version. Physical wake, audio quality and echo checks remain outstanding.
+The firmware implements the LAN handshake and microphone stream. The host can run either the local pipeline or ElevenLabs Realtime over this transport; replies play on the laptop. Realtime uses provider turn detection instead of the local wake phrase. The Realtime LAN host integration is tracked in child issue [#41](https://github.com/partomo/FINDIQ/issues/41). Physical Wi-Fi setup, audio quality, echo, and full-turn checks remain outstanding.
 
-- [ ] With the microphone enabled, send idle audio to the host for wake detection, then stream a request and play the returned response.
-- [ ] Demonstrate half-duplex operation on hardware. Check that response audio does not re-enter conversation input and normal playback drains the queue.
+- [ ] In the local pipeline mode, with the microphone enabled, send idle audio to the host for wake detection, then stream a request and play the returned response.
+- [ ] In Realtime mode, stream a request through provider turn detection, confirm robot face states, and verify barge-in with echo cancellation.
+- [ ] In the local pipeline mode, demonstrate half-duplex operation on hardware. Check that response audio does not re-enter conversation input and normal playback drains the queue.
 
 ### T10 — Implement first-boot Wi-Fi setup and reconfiguration
 

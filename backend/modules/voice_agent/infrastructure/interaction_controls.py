@@ -7,13 +7,16 @@ from backend.modules.voice_agent.application.turns import Acknowledge, CancelTur
 
 
 class RobotControls(FrameProcessor):
-    def __init__(self, coordinator: TurnCoordinator):
+    def __init__(self, coordinator: TurnCoordinator, *, enabled: bool = True):
         super().__init__()
         self.coordinator = coordinator
+        self.enabled = enabled
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
         await super().process_frame(frame, direction)
         if isinstance(frame, InputTransportMessageFrame):
+            if not self.enabled:
+                return
             message = frame.message
             data = message["data"]
             if (direction == FrameDirection.DOWNSTREAM and message["topic"] == "sensor.trigger"

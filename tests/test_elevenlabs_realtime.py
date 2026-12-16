@@ -2,9 +2,11 @@
 
 import io
 import json
+import sys
 import unittest
 from unittest.mock import patch
 
+from backend import main
 from backend.modules.voice_agent.infrastructure.elevenlabs_realtime import (
     MAX_RESPONSE_OUTPUT_TOKENS,
     ElevenLabsRealtimeSettings,
@@ -55,6 +57,36 @@ class ElevenLabsRealtimeTests(unittest.TestCase):
         self.assertEqual(session.max_output_tokens, MAX_RESPONSE_OUTPUT_TOKENS)
         self.assertEqual(turn_detection.eagerness, "high")
         self.assertTrue(turn_detection.interrupt_response)
+
+    def test_robot_realtime_worker_mints_fresh_credentials_for_each_connection(self):
+        settings = ElevenLabsRealtimeSettings(
+            api_key="test-key",
+            voice_id="test-voice",
+            model="eleven_realtime_v1_max",
+        )
+        service_sessions = [object(), object()]
+        with (
+            patch.object(sys, "argv", ["findiq", "--robot", "--profile", "elevenlabs-realtime"]),
+            patch("backend.main.load_elevenlabs_realtime_settings", return_value=settings),
+            patch(
+                "backend.modules.voice_agent.infrastructure.elevenlabs_realtime.create_client_secret",
+                side_effect=("secret-one", "secret-two"),
+            ) as create_secret,
+            patch.object(
+                local_voice, "build_elevenlabs_realtime_service", side_effect=service_sessions,
+            ) as build_service,
+            patch.object(local_voice, "assemble_elevenlabs_realtime_worker", return_value=object()) as assemble,
+        ):
+            args = main.parse_arguments()
+            build_worker = main.voice_worker_factory(args)
+            build_worker(object(), object())
+            build_worker(object(), object())
+
+        self.assertEqual(create_secret.call_count, 2)
+        self.assertEqual(
+            [call.args[0] for call in build_service.call_args_list], ["secret-one", "secret-two"],
+        )
+        self.assertTrue(all(not call.kwargs["personal_memory_enabled"] for call in assemble.call_args_list))
 
 
 if __name__ == "__main__":
