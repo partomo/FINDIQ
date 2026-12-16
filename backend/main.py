@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
@@ -363,6 +364,18 @@ def voice_worker_factory(args: argparse.Namespace, *, enable_personal_memory: bo
     return build_worker
 
 
+class RealtimeConnectionLost(RuntimeError):
+    """The Realtime connection closed and the worker must be recreated."""
+
+
+def is_realtime_connection_loss(error: str) -> bool:
+    """Identify a closed WebSocket reported by the Realtime adapter."""
+    return any(message in error.lower() for message in (
+        "keepalive ping timeout", "no close frame received", "connectionclosed",
+        "connection is closed", "connection closed", "sent 1011 (internal error)",
+    ))
+
+
 async def run_voice(args: argparse.Namespace) -> None:
     from pipecat.workers.runner import WorkerRunner
 
@@ -391,9 +404,19 @@ async def run_voice(args: argparse.Namespace) -> None:
         transport.configure_display(coordinator, realtime=args.voice_mode == "elevenlabs-realtime")
     worker = build_worker(transport, coordinator)
 
-    if args.serial_input:
-        @worker.event_handler("on_pipeline_error")
-        async def on_pipeline_error(_worker, _frame):
+    connection_lost = False
+
+    @worker.event_handler("on_pipeline_error")
+    async def on_pipeline_error(_worker, frame):
+        nonlocal connection_lost
+        if args.voice_mode == "elevenlabs-realtime" and is_realtime_connection_loss(str(frame.error)):
+            if connection_lost:
+                return
+            connection_lost = True
+            if args.serial_input:
+                await transport.show_error()
+            await _worker.cancel(reason="Realtime connection lost")
+        elif args.serial_input:
             await transport.show_error()
 
     @worker.event_handler("on_pipeline_started")
@@ -417,6 +440,27 @@ async def run_voice(args: argparse.Namespace) -> None:
     runner = WorkerRunner()
     await runner.add_workers(worker)
     await runner.run()
+    if connection_lost:
+        raise RealtimeConnectionLost("Realtime connection lost")
+
+
+async def run_voice_with_reconnect(args: argparse.Namespace) -> None:
+    """Recreate the Realtime session after a connection loss with bounded retries."""
+    failures = 0
+    while True:
+        started = time.monotonic()
+        try:
+            await run_voice(args)
+            return
+        except RealtimeConnectionLost:
+            if time.monotonic() - started >= 60:
+                failures = 0
+            failures += 1
+            if failures > 3:
+                raise RuntimeError("Realtime connection failed after three reconnect attempts.") from None
+            delay = 2 ** failures
+            print(f"Realtime connection lost. Reconnecting in {delay}s ({failures}/3).", flush=True)
+            await asyncio.sleep(delay)
 
 
 def main() -> int:
@@ -472,7 +516,7 @@ def main() -> int:
 
             run_serial_audio_monitor(args.serial_monitor, output_device_index=args.output_device)
         else:
-            asyncio.run(run_voice(args))
+            asyncio.run(run_voice_with_reconnect(args) if args.voice_mode == "elevenlabs-realtime" else run_voice(args))
         return 0
     except KeyboardInterrupt:
         return 130
