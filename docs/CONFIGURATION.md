@@ -12,13 +12,13 @@ For custom pipeline combinations, pass `--voice-mode`, `--llm-provider` and `--t
 
 ## API keys
 
-Copy [`.env.example`](../.env.example) to `.env` and set only the keys required by your selected providers. Values in the process environment take precedence. Gemini also accepts the legacy `.local/gemini-api-key` file as a fallback. Git ignores both key files.
+The [`.env.example`](../.env.example) template lives in the project root and contains blank API key fields. Copy it to `.env` in the same directory and fill in the keys required by your selected providers. The app reads `.env` at startup. Values in the process environment take precedence. Gemini also accepts the legacy `.local/gemini-api-key` file as a fallback. Git ignores both key files.
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Run the copy command when creating `.env` for the first time. Edit the existing file when changing providers.
+Edit the existing `.env` when changing providers.
 
 ## Audio and model options
 

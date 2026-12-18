@@ -113,7 +113,7 @@ py -3.11 -m venv .venv
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Open `.env` and set `ELEVENLABS_API_KEY` to your key. Start Realtime with the command below.
+[`.env.example`](.env.example) is the configuration template in the project root. The setup command creates `.env` from it if needed. Open the local `.env` file and set `ELEVENLABS_API_KEY` to your key. Git ignores `.env`. Start Realtime with the command below.
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 -m backend.main --profile elevenlabs-realtime
