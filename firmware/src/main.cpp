@@ -252,8 +252,19 @@ void pollTouch(uint32_t now) {
                 }
                 return;
             }
+            if (!touchCalibrated()) {
+                suppressTouch = true;
+                robotDisplay.suspend();
+                startTouchCalibration(display);
+                return;
+            }
             int x, y;
             mapTouch(lastX, lastY, x, y);
+            if (!bitmapActive && x >= 166 && y < 21) {
+                suppressTouch = true;
+                showNetworkSetup();
+                return;
+            }
             if (x >= 40 && x < 200 && y >= 292) {
                 suppressTouch = true;
                 if (touchCalibrated()) toggleMicrophone();
@@ -319,10 +330,9 @@ void setup() {
     Serial.setRxBufferSize(4096);
     Serial.begin(921600);
 #ifndef AUDIO_MONITOR_ONLY
-    pinMode(kTtp223, INPUT);
-    SPI.begin(12, 13, 11);
+    pinMode(kTtp223, INPUT_PULLDOWN);
     display.init();
-    touchscreen.begin(SPI);
+    touchscreen.begin(display.getSPIinstance());
     drawDiagnostic();
     robotDisplay.begin(display);
     loadTouchCalibration();

@@ -108,7 +108,7 @@ void drawSetup() {
     screen->println("http://192.168.4.1");
     screen->setTextSize(1);
     screen->setCursor(12, 220);
-    screen->println("Hold touch sensor to exit.");
+    screen->println("Save settings to exit setup.");
     screen->setCursor(12, 242);
     screen->println(statusText);
 }
