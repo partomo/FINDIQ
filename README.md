@@ -1,14 +1,29 @@
-# Fındıq
+<p align="center">
+  <img src="docs/images/findiq-banner.svg" width="800" alt="Fındıq robot face logo. Conversational AI, embedded systems and robotics.">
+</p>
 
-An open-source AI companion robot for spoken conversations in Persian and English.
+<a name="fındıq"></a>
+<h1 align="center">Fındıq (فندق)</h1>
 
-![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688)
-![ESP32-S3](https://img.shields.io/badge/ESP32--S3-E7352C)
-![Status: In development](https://img.shields.io/badge/status-in%20development-D97706)
-[![MIT License](https://img.shields.io/badge/license-MIT-2563EB)](LICENSE)
+<p align="center">A local-first voice assistant and an open-source companion robot prototype.</p>
 
-[Demo](#demo) · [Quick Start](#quick-start) · [Documentation](#documentation) · [Roadmap](#roadmap)
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-238636" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/Pipecat-7454BA" alt="Pipecat">
+  <img src="https://img.shields.io/badge/ESP32--S3-4B5563" alt="ESP32-S3">
+  <img src="https://img.shields.io/badge/FastAPI-00897B" alt="FastAPI">
+  <img src="https://img.shields.io/badge/Python-3.11-3776AB" alt="Python 3.11">
+  <img src="https://img.shields.io/badge/status-prototype-C46119" alt="Status: Prototype">
+</p>
+
+<p align="center">
+  <a href="#overview">Overview</a> ·
+  <a href="#demo">Demo</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#roadmap">Roadmap</a>
+</p>
 
 ## Overview
 

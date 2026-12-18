@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="340" viewBox="0 0 800 340" role="img" aria-labelledby="title description">
+  <title id="title">Fındıq</title>
+  <desc id="description">A robot face with two cyan arch-shaped eyes and an amber dot. Conversational AI, embedded systems and robotics.</desc>
+  <rect width="800" height="340" rx="26" fill="#111e30"/>
+
+  <g transform="translate(326 28)">
+    <rect width="148" height="148" rx="28" fill="#2c4461"/>
+    <rect x="2" y="2" width="144" height="144" rx="26" fill="#192d45"/>
+    <path id="eye" fill="#39c6ff" d="M17 76C17 49 24 29 42 29c17 0 25 20 25 47a9 9 0 0 1-18 0c0-17-2-29-7-29s-7 12-7 29a9 9 0 0 1-18 0Z"/>
+    <use href="#eye" transform="translate(148) scale(-1 1)"/>
+    <circle cx="74" cy="108" r="6" fill="#ffd367"/>
+  </g>
+
+  <g fill="#f3f8ff" transform="translate(308 198)">
+    <path d="M0 0h31v8H9v12h19v8H9v18H0Z"/>
+    <path d="M39 14h8v32h-8Z"/>
+    <path d="M56 14h8v4c2.5-3 6-4.8 10-4.8 7.8 0 12 4.7 12 12.5V46h-8V27c0-4.3-2.1-6.5-5.8-6.5-4.6 0-8.2 3.4-8.2 8.3V46h-8Z"/>
+    <path fill-rule="evenodd" d="M117 0h8v46h-8v-4a13 13 0 0 1-10 4.8c-8.2 0-14-6.7-14-16.8s5.8-16.8 14-16.8a13 13 0 0 1 10 4.8V0Zm-8 20.5c-4.8 0-7.9 3.8-7.9 9.5s3.1 9.5 7.9 9.5c4.9 0 8-3.8 8-9.5s-3.1-9.5-8-9.5Z"/>
+    <path d="M134 14h8v32h-8Z"/>
+    <path fill-rule="evenodd" d="M175 14h8v41h-8V42a13 13 0 0 1-10 4.8c-8.2 0-14-6.7-14-16.8s5.8-16.8 14-16.8a13 13 0 0 1 10 4.8v-4Zm-8 6.5c-4.8 0-7.9 3.8-7.9 9.5s3.1 9.5 7.9 9.5c4.9 0 8-3.8 8-9.5s-3.1-9.5-8-9.5Z"/>
+  </g>
+
+  <text x="400" y="298" text-anchor="middle" fill="#adbed7" font-family="system-ui, sans-serif" font-size="21">Conversational AI · Embedded Systems · Robotics</text>
+</svg>
