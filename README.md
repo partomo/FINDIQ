@@ -119,7 +119,7 @@ Open `.env` and set `ELEVENLABS_API_KEY` to your key. Start Realtime with the co
 .\.venv\Scripts\python.exe -X utf8 -m backend.main --profile elevenlabs-realtime
 ```
 
-Wait for “ElevenLabs Realtime is ready”, then ask a question in Persian or English. Press `Ctrl+C` to exit. [Realtime settings](docs/CONFIGURATION.md#elevenlabs-realtime)
+Wait for “ElevenLabs Realtime is ready”, then ask a question in Persian, English or Iranian Azerbaijani (South Azerbaijani). Press `Ctrl+C` to exit. [Realtime settings](docs/CONFIGURATION.md#elevenlabs-realtime)
 
 ## Project Structure
 
