@@ -1,10 +1,45 @@
 # Fındıq Architecture
 
-The host recreates the Realtime worker and its session credential after a reported WebSocket closure. Consecutive retries use bounded exponential delays and stop after three attempts. A session lasting at least 60 seconds resets the retry count. Each reconnect starts a new conversation session.
-
 ## Product Boundary
 
-Fındıq is a local-first voice assistant with a laptop prototype and a planned ESP32-S3 robot. The laptop can run speech recognition, language-model inference, and speech synthesis locally, with explicit cloud options for language-model inference and speech synthesis. The board captures and plays audio, displays expressions, and reports touch input. Saba AI is a behavioral and feature reference. Its hardware choices and implementation are not assumed to be Fındıq's implementation.
+Fındıq is a local-first companion robot project with a laptop voice agent and an ESP32-S3 prototype. The host owns speech processing and conversation rules. The board handles microphone capture, display, touch and device connectivity. The board amplifier has bench diagnostics, and current voice sessions play replies through the laptop. Saba AI is a behavioral and protocol reference.
+
+## Runtime diagrams
+
+### Standard voice pipeline
+
+```mermaid
+flowchart TD
+    input["Microphone PCM"] --> vad["Silero speech activity detection"]
+    vad --> language["Whisper Tiny language detection"]
+    language -->|Confident Persian| shenava["Shenava Rizeh"]
+    language -->|English or uncertain| whisper["Faster Whisper"]
+    shenava --> turn["Turn coordinator"]
+    whisper --> turn
+    turn -->|Conversation request| llm["Ollama or Gemini"]
+    turn -->|Local reply| tts["Piper, Tiny-Ava or ElevenLabs"]
+    llm --> tts
+    tts --> output["Laptop audio output"]
+```
+
+This pipeline supports wake phrases, local date and time answers, and laptop personal-memory commands. The separate [Realtime profile](CONFIGURATION.md#elevenlabs-realtime) streams microphone audio to a provider that manages the complete spoken turn.
+
+### Robot device transport
+
+```mermaid
+flowchart LR
+    mic["INMP441"] -->|I2S capture| esp["ESP32-S3 UNO"]
+    esp -->|SPI| tft["2.8-inch TFT"]
+    touch["Touchscreen and TTP223"] --> esp
+    esp <-->|USB serial| usb["Host serial adapter"]
+    esp <-->|Wi-Fi · RDP 1.0 WebSocket| lan["FastAPI robot host"]
+    usb <--> voice["Host voice agent"]
+    lan <--> voice
+    voice --> output["Laptop audio output"]
+    esp -. Bench test tone .-> amp["MAX98357A and speaker"]
+```
+
+USB and LAN integration are under [physical acceptance testing](TESTING.md#verify-the-physical-robot). See [host connection and controls](hardware/host-integration.md) for run commands.
 
 ## Current Runtime
 

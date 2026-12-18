@@ -26,7 +26,7 @@ The drawing shows the UNO with USB at the top and the TFT V1.1 from the back, ma
 2. [Connect and check the display, touchscreen, and TTP223](display-and-touch.md).
 3. [Connect and check the microphone, amplifier, and speaker](audio.md).
 4. With all modules connected, check that the board boots reliably and stays connected to Wi-Fi while the display updates and the speaker plays. Check the microphone again with Wi-Fi and the display active.
-5. After the host and device software are available, verify a spoken turn, a touch cancellation, and recovery after disconnecting and reconnecting the host. See the [physical robot integration plan](../../README.md#physical-robot-integration).
+5. Connect the device to the host and verify a spoken turn, a touch cancellation, and recovery after disconnecting and reconnecting the host. See the [host connection and controls](host-integration.md).
 
 Use the wiring tables at the bench and record any changes to the GPIO assignments with the test results. Confirm the GPIO assignments, display and touch revisions, and speaker rating on the physical parts.
 
