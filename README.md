@@ -16,9 +16,9 @@ Fındıq (فندق) runs today as a laptop voice agent. It can hold a conversati
 
 ## Demo
 
-<img src="docs/hardware/images/robot-face-preview.png" width="420" alt="Fındıq display concept showing idle, listening, processing, speaking, microphone off and error states">
+<img src="docs/hardware/images/robot-face-preview.png" width="640" alt="Fındıq firmware display in the idle, listening, processing, speaking, microphone off and error states">
 
-Display concept for the robot prototype. [Try a spoken conversation on a laptop](#quick-start) or see the [hardware wiring overview](docs/hardware/README.md#connection-overview).
+Six frames rendered from the ESP32-S3 firmware at the display's native resolution. [Try a spoken conversation on a laptop](#quick-start) or see the [hardware wiring overview](docs/hardware/README.md#connection-overview).
 
 ## Table of Contents
 
