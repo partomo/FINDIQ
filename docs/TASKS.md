@@ -1,6 +1,6 @@
 # Implementation task plan
 
-The laptop CLI already handles bilingual speech, local Ollama, optional Gemini and follow-up turns. The existing wake-phrase tests and synthetic audio checks provide a starting point. Real-speech measurements, the FastAPI device endpoint, firmware and bench validation are outstanding.
+The laptop CLI handles bilingual speech, local and cloud providers, follow-up turns and personal memory. The FastAPI device endpoint and ESP32-S3 firmware are available for integration testing. Full real-speech measurements and physical robot acceptance remain outstanding. See [Project Status](../README.md#project-status) for an overview.
 
 ## Execution order
 
@@ -20,7 +20,7 @@ Establish a repeatable baseline for the existing bilingual CLI and local models.
 
 The local timing summarizer reports stage counts, missing events, median and nearest-rank p95. Human-spoken coverage and cold/warm conditions still need a complete recorded assessment.
 
-**Prerequisites** None. [Specification](../README.md#local-testing-and-measurements)
+**Prerequisites** None. [Specification](TESTING.md#measure-real-speech)
 
 - [ ] Exercise Persian names, numbers, pauses, silence, background noise, both wake pronunciations, false wakes and mixed English words. Record sample counts and transcription, wake and response outcomes.
 - [ ] Measure cold and warm STT, first model text, first synthesized audio and end-of-speech to playback. Publish median and p95 with run conditions and an evidence-based target. Keep raw recordings outside Git.
@@ -31,7 +31,7 @@ The local timing summarizer reports stage counts, missing events, median and nea
 
 Use the baseline to compare voice candidates and close the laptop milestone.
 
-**Prerequisites** T01. [Specification](../README.md#first-milestone)
+**Prerequisites** T01. [Specification](TESTING.md#verify-the-laptop-milestone)
 
 - [ ] Compare pronunciation of names, numbers and mixed-language speech, naturalness and time to playback. Record the chosen voice and rationale.
 - [ ] With prepared models and networking offline, demonstrate a multi-turn Persian conversation, an English follow-up, silence timeout and a fresh host run with empty context.
@@ -55,7 +55,7 @@ Reuse the existing worker, wake matcher and bilingual services. Move turn decisi
 
 Implement host-owned turn coordination with deterministic tests for time and event ordering.
 
-**Prerequisites** T03. [Specification](../README.md#voice-interaction)
+**Prerequisites** T03. [Specification](ARCHITECTURE.md#current-runtime)
 
 - [ ] Cover wake alone, wake plus request, idle tap, processing/playback cancellation, follow-up expiry and a tap resetting the listening window to 30 seconds. Verify follow-up context and host restart.
 - [ ] Test late events after cancellation, silence and failures. For a connected robot with an enabled microphone, a recoverable error reopens listening. Test the laptop service-error path separately.
@@ -66,7 +66,7 @@ Implement host-owned turn coordination with deterministic tests for time and eve
 
 Expose the local /ws/robot endpoint as a device adapter in the modular host.
 
-**Prerequisites** T02, T04. [Specification](../README.md#connection-and-testing)
+**Prerequisites** T02, T04. [Specification](hardware/host-integration.md#lan-voice-input)
 
 - [ ] Use reference-compatible JSON commands/events and 16 kHz mono signed 16-bit little-endian PCM. Validate frames and resample synthesized output at the transport boundary.
 - [ ] Use a simulated peer or the pinned reference firmware to exercise input, playback, audio.eos and audio.abort. Document how to repeat the checks. Review licensing before reusing reference material.
@@ -114,7 +114,7 @@ Build and test the INMP441 I²S input and MAX98357A output paths using the verif
 
 Connect the board to the RDP host over the LAN using a configured address and stream a complete turn.
 
-**Prerequisites** T05, T08. [Specification](../README.md#connection-and-testing)
+**Prerequisites** T05, T08. [Specification](hardware/host-integration.md#lan-voice-input)
 
 The firmware implements the LAN handshake and microphone stream. The host can run either the local pipeline or ElevenLabs Realtime over this transport; replies play on the laptop. Realtime uses provider turn detection instead of the local wake phrase. The Realtime LAN host integration is tracked in child issue [#41](https://github.com/partomo/FINDIQ/issues/41). Physical Wi-Fi setup, audio quality, echo, and full-turn checks remain outstanding.
 
@@ -128,9 +128,9 @@ The firmware implements the LAN handshake and microphone stream. The host can ru
 
 Provide the phone-based setup flow and entry points for changing the Wi-Fi network or host address.
 
-**Prerequisites** T07. [Specification](../README.md#network-setup)
+**Prerequisites** T07. [Specification](hardware/host-integration.md#network-setup)
 
-The firmware implements the setup access point, browser form, association check, NVS settings and TTP223 entry. Physical setup, failure recovery and persistence checks remain outstanding.
+The firmware implements the setup access point, browser form, association check, NVS settings and entry via the calibrated touchscreen or TTP223. Physical setup, failure recovery and persistence checks remain outstanding.
 
 - [ ] With no saved settings, start a temporary password-protected network and display English instructions and its password. Accept Wi-Fi credentials and a manually entered host address in the browser.
 - [ ] Save after Wi-Fi association even when the host is offline. On failure retain previous settings and allow correction. Reopen setup from the screen menu or a TTP223 hold and verify settings after reboot.
@@ -141,7 +141,7 @@ The firmware implements the setup access point, browser form, association check,
 
 Build the display and cue outputs around the documented conversation states.
 
-**Prerequisites** T07. [Specification](../README.md#connection-and-testing)
+**Prerequisites** T07. [Specification](hardware/display-and-touch.md#touchscreen-controller)
 
 The host sends LAN display states and the firmware applies them to the face renderer. Recoverable robot service errors request a short laptop output cue. Physical display, bitmap and cue acceptance checks remain outstanding.
 
@@ -154,7 +154,7 @@ The host sends LAN display states and the firmware applies them to the face rend
 
 Route a TTP223 tap and an on-screen start through the same handler. Exercise both ends of an interrupted turn.
 
-**Prerequisites** T04, T07, T09, T11. [Specification](../README.md#interaction-recovery)
+**Prerequisites** T04, T07, T09, T11. [Specification](hardware/host-integration.md#voice-interaction-and-recovery)
 
 The calibrated state label and TTP223 send a shared start action over USB or LAN. Physical interruption, disconnect and reconnection checks remain outstanding.
 
@@ -167,7 +167,7 @@ The calibrated state label and TTP223 send a shared start action over USB or LAN
 
 Give the touchscreen local control of microphone capture and transmission.
 
-**Prerequisites** T07, T09, T11. [Specification](../README.md#voice-interaction)
+**Prerequisites** T07, T09, T11. [Specification](hardware/display-and-touch.md#touchscreen-controller)
 
 Firmware stores the microphone setting in NVS and stops the I2S capture driver when muted. The on-screen control requires three-point touch calibration. Physical power-cycle and transmission checks remain outstanding.
 
@@ -180,7 +180,7 @@ Firmware stores the microphone setting in NVS and stops the I2S capture driver w
 
 Give the host a way to inspect and exercise the device during integration.
 
-**Prerequisites** T05, T09. [Specification](../README.md#planned-features)
+**Prerequisites** T05, T09. [Specification](hardware/host-integration.md#host-controls)
 
 Firmware reports telemetry and handles restart requests. Host controls expose status, laptop playback volume and device restart. Stimulus and restart checks on the physical board remain outstanding.
 
@@ -206,7 +206,7 @@ Run the full assembly under load, then repeat the critical checks in the enclosu
 
 Decide whether optional device controls are practical after using the phone setup on the assembled robot.
 
-**Prerequisites** T15. [Specification](../README.md#network-setup)
+**Prerequisites** T15. [Specification](hardware/host-integration.md#network-setup)
 
 - [ ] Try entering a network name, password and host address at the native resolution and compare usability with phone setup.
 - [ ] Document a decision on touchscreen entry and any need for additional TTP223 controls, including available GPIOs. Record separate follow-up work for accepted additions.
@@ -217,7 +217,7 @@ Decide whether optional device controls are practical after using the phone setu
 
 Compare home-server, Android and remote hosting using physical release measurements.
 
-**Prerequisites** T15. [Specification](../README.md#longer-term-runtime-options)
+**Prerequisites** T15. [Product requirements](PRD.md)
 
 - [ ] Compare offline availability, latency, model placement and hardware needs. For remote options evaluate device identity, WSS, reconnection, API key handling and cost.
 - [ ] Record a decision or explicit deferral. Scope Android gaze/expression, text, walkie-talkie and microphone monitoring controls if Android is selected.
