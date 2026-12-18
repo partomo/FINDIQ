@@ -3,7 +3,7 @@
 </p>
 
 <a name="fındıq"></a>
-<h1 align="center">Fındıq (فندق)</h1>
+<h1 align="center">Fındıq</h1>
 
 <p align="center">A local-first voice assistant and an open-source companion robot prototype.</p>
 
