@@ -1,8 +1,18 @@
-# Install Fındıq on Windows
+# Run Fındıq locally on Windows
 
-Follow the [Quick Start](../README.md#quick-start) to run the default local voice agent in PowerShell. Use Python 3.11, a working microphone and speakers or headphones. Initial setup needs internet access to install dependencies and download speech assets and the language model. The local pipeline can run offline afterward.
+Clone the repository, create the Python 3.11 environment and install the dependencies as shown in the [Quick Start](../README.md#quick-start). Install [Ollama for Windows](https://docs.ollama.com/windows) and use a microphone and speakers or headphones. Initial setup needs internet access for the Python packages, speech assets and language model. The local pipeline can run offline afterward.
 
-## Prepare speech assets
+## Prepare models and start the local pipeline
+
+Start Ollama. If its desktop service is inactive, run `ollama serve` in a separate terminal. Open PowerShell at the repository root for the following commands.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m backend.main --prepare
+ollama pull gemma3:4b
+.\.venv\Scripts\python.exe -X utf8 -m backend.main
+```
+
+Wait for “Fındıq is ready”, then say “Hey, tell me a joke.” Press `Ctrl+C` to exit. For later runs, start the Ollama service and repeat the final command.
 
 `--prepare` places speech assets under `.local/models/`. The default setup downloads the language detector, transcription models and local voices. Use the same profile, STT model and Piper voice when preparing assets and starting the agent. Whisper can run on a CPU. See [audio and model options](CONFIGURATION.md#audio-and-model-options) for CUDA and custom voices.
 

@@ -1,6 +1,6 @@
 # Use the laptop voice agent
 
-Start the agent with the [Quick Start](../README.md#quick-start) or a [configured voice profile](CONFIGURATION.md).
+Start the standard pipeline with the [local installation guide](INSTALLATION.md) or a [Gemini profile](CONFIGURATION.md#gemini). To use ElevenLabs Realtime, follow the [Quick Start](../README.md#quick-start).
 
 ## Talk to Fındıq
 

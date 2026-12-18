@@ -103,21 +103,23 @@ flowchart LR
 
 ## Quick Start
 
-On Windows, install Git, Python 3.11 and [Ollama](https://docs.ollama.com/windows). Use a microphone and speakers or headphones. The first setup downloads dependencies and models.
-
-Open PowerShell with Ollama running. If needed, start `ollama serve` in a separate terminal.
+Run Fındıq with ElevenLabs Realtime on Windows. You need Git, Python 3.11, a microphone, speakers or headphones, internet access and an ElevenLabs API key. Realtime streams microphone audio to ElevenLabs. See the [offline setup](docs/INSTALLATION.md) for running locally.
 
 ```powershell
 git clone https://github.com/partomo/FINDIQ.git
 cd FINDIQ
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -X utf8 -m backend.main --prepare
-ollama pull gemma3:4b
-.\.venv\Scripts\python.exe -X utf8 -m backend.main
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Wait for “Fındıq is ready”, then say “Hey, tell me a joke.” Press `Ctrl+C` to exit. [Installation options](docs/INSTALLATION.md)
+Open `.env` and set `ELEVENLABS_API_KEY` to your key. Start Realtime with the command below.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m backend.main --profile elevenlabs-realtime
+```
+
+Wait for “ElevenLabs Realtime is ready”, then ask a question in Persian or English. Press `Ctrl+C` to exit. [Realtime settings](docs/CONFIGURATION.md#elevenlabs-realtime)
 
 ## Project Structure
 

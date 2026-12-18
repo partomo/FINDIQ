@@ -1,6 +1,6 @@
 # Connect the robot to the host
 
-Use the [wiring and assembly guide](README.md) to bring up the ESP32-S3 on the bench. Prepare the laptop with the [Quick Start](../../README.md#quick-start) or an [online profile](../CONFIGURATION.md). Both USB and LAN voice sessions play replies through the chosen laptop output in this version. Use `--output-device INDEX` to select it. Check the MAX98357A and board speaker separately using the [test tone](audio.md#max98357a-amplifier-and-speaker).
+Use the [wiring and assembly guide](README.md) to bring up the ESP32-S3 on the bench. Prepare the laptop for the [local pipeline](../INSTALLATION.md) or configure an [online profile](../CONFIGURATION.md). Both USB and LAN voice sessions play replies through the chosen laptop output in this version. Use `--output-device INDEX` to select it. Check the MAX98357A and board speaker separately using the [test tone](audio.md#max98357a-amplifier-and-speaker).
 
 ## USB voice input
 
