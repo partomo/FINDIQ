@@ -118,7 +118,7 @@ flowchart LR
 
 ## Quick Start
 
-Run Fındıq with ElevenLabs Realtime on Windows. You need Git, Python 3.11, a microphone, speakers or headphones, internet access and an ElevenLabs API key. Realtime streams microphone audio to ElevenLabs. See the [offline setup](docs/INSTALLATION.md) for running locally.
+Run Fındıq with ElevenLabs Realtime on Windows using a laptop microphone or an ESP32-S3 robot. Both options play replies through the laptop speakers or headphones and stream microphone audio to ElevenLabs. You need Git, Python 3.11, internet access and an ElevenLabs account with Realtime API access.
 
 ```powershell
 git clone https://github.com/partomo/FINDIQ.git
@@ -128,13 +128,33 @@ py -3.11 -m venv .venv
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-[`.env.example`](.env.example) is the configuration template in the project root. The setup command creates `.env` from it if needed. Open the local `.env` file and set `ELEVENLABS_API_KEY` to your key. Git ignores `.env`. Start Realtime with the command below.
+[Create an ElevenLabs API key](https://elevenlabs.io/docs/help-center/technical/how-do-i-authorize-myself-using-an-api-key), then open the local `.env` file and set `ELEVENLABS_API_KEY` to the key. The command above creates `.env` from [`.env.example`](.env.example) if needed. Git ignores `.env`. API usage consumes account credits, so check your [plan and pricing](https://elevenlabs.io/pricing).
+
+### Laptop microphone
+
+Run this command to use the laptop microphone and speaker:
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 -m backend.main --profile elevenlabs-realtime
 ```
 
-Wait for “ElevenLabs Realtime is ready”, then ask a question in Persian, English or Iranian Azerbaijani (South Azerbaijani). Press `Ctrl+C` to exit. [Realtime settings](docs/CONFIGURATION.md#elevenlabs-realtime)
+Wait for “ElevenLabs Realtime is ready”, then ask a question in Persian, English or Iranian Azerbaijani (South Azerbaijani). Press `Ctrl+C` to exit.
+
+### ESP32-S3 over Wi-Fi
+
+Wire the robot and upload the full ESP32-S3 firmware using the [hardware guide](docs/hardware/README.md). Connect the laptop to a trusted local network. The ESP32-S3 uses 2.4 GHz Wi-Fi; the laptop can use either band if both devices can reach each other on the same local network.
+
+1. On first boot, the display shows a temporary setup Wi-Fi name and password. To reopen setup later, tap **SETUP** on the calibrated face screen or hold the TTP223 sensor.
+2. Connect a phone or another device to the displayed setup Wi-Fi and open the address shown on the display. Enter the 2.4 GHz Wi-Fi name and password, the laptop's local IPv4 address and port `8765`. Run `ipconfig` on the laptop to find its IPv4 address. Select **Connect and save**.
+3. Start the laptop host with the command below. The robot sends microphone audio over Wi-Fi and the laptop plays its replies. Saving settings confirms the Wi-Fi connection; the host must also be running for a conversation.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m backend.main --robot --robot-bind 0.0.0.0 --profile elevenlabs-realtime
+```
+
+Press `Ctrl+C` to stop the host. See [Wi-Fi setup and host controls](docs/hardware/host-integration.md) for connection details.
+
+If audio uses the wrong device, run `.\.venv\Scripts\python.exe -m backend.main --list-devices` and add `--input-device INDEX` or `--output-device INDEX` to the laptop command. For ESP32 sessions, use `--output-device INDEX` to select the laptop speaker. For API key, audio and connection troubleshooting, see [Realtime settings](docs/CONFIGURATION.md#elevenlabs-realtime).
 
 ## Project Structure
 
